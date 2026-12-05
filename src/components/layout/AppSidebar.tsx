@@ -21,28 +21,10 @@ import {
   getItemTypeHref,
   getItemTypeLabel,
 } from "@/lib/constants/item-types";
-import {
-  collections,
-  currentUser,
-  itemTypes,
-  items,
-  type MockCollection,
-} from "@/lib/mock-data";
+import { getFavoriteCollections, getRecentCollections } from "@/lib/dashboard";
+import { currentUser, itemTypes, type MockCollection } from "@/lib/mock-data";
 
 const RECENT_COLLECTIONS_LIMIT = 5;
-
-function getLastActivity(collectionId: string): number {
-  return items
-    .filter((item) => item.collectionIds.includes(collectionId))
-    .reduce((latest, item) => Math.max(latest, Date.parse(item.updatedAt)), 0);
-}
-
-function getRecentCollections(): MockCollection[] {
-  return collections
-    .filter((collection) => !collection.isFavorite)
-    .sort((a, b) => getLastActivity(b.id) - getLastActivity(a.id))
-    .slice(0, RECENT_COLLECTIONS_LIMIT);
-}
 
 function getInitials(name: string): string {
   return name
@@ -153,7 +135,11 @@ function UserArea() {
 }
 
 export function AppSidebar() {
-  const favoriteCollections = collections.filter((c) => c.isFavorite);
+  const favoriteCollections = getFavoriteCollections();
+  const recentCollections = getRecentCollections({
+    limit: RECENT_COLLECTIONS_LIMIT,
+    excludeFavorites: true,
+  });
 
   return (
     <Sidebar
@@ -164,7 +150,7 @@ export function AppSidebar() {
         <TypesGroup />
         <SidebarSeparator />
         <CollectionsGroup label="Favorites" collections={favoriteCollections} favorite />
-        <CollectionsGroup label="Recent Collections" collections={getRecentCollections()} />
+        <CollectionsGroup label="Recent Collections" collections={recentCollections} />
       </SidebarContent>
       <SidebarFooter className="border-t">
         <UserArea />

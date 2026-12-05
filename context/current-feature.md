@@ -1,18 +1,25 @@
 # Current Feature
 
-<!-- Feature name and short description -->
+Dashboard UI Phase 3 — main content area with stats cards, recent collections, pinned items and recent items (phase 3 of 3).
 
 ## Status
 
-<!-- Not Started | In Progress | Completed -->
+In Progress
 
 ## Goals
 
-<!-- Goals and requirements -->
+- The main area to the right of the sidebar
+- Recent collections
+- Pinned items
+- 10 recent items
+- 4 stats cards at the top: number of items, collections, favorite items and favorite collections (not in screenshot)
 
 ## Notes
 
-<!-- Any extra notes -->
+- Use data from `src/lib/mock-data.ts`, imported directly until the database is implemented
+- Spec: @context/features/dashboard-phase-3-spec.md
+- Visual reference: @context/screenshots/dashboard-ui-main.png
+- Related: @context/project-overview.md, @context/features/dashboard-phase-1-spec.md, @context/features/dashboard-phase-2-spec.md
 
 ## History
 
