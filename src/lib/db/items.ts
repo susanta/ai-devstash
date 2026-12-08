@@ -1,5 +1,6 @@
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import { getSystemTypeOrder } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 
 export interface ItemStats {
@@ -59,7 +60,38 @@ export const getItemStats = cache(async (userId: string): Promise<ItemStats> => 
   return { totalItems, favoriteItems };
 });
 
-export const getPinnedItems = cache(async (userId: string): Promise<DashboardItem[]> => {
+export interface SidebarItemType {
+  id: string;
+  name: string;
+  itemCount: number;
+}
+
+/** System item types plus the user's custom types, with the user's item count for each. */
+export const getSidebarItemTypes = cache(async (userId: string): Promise<SidebarItemType[]> => {
+  const [types, counts] = await Promise.all([
+    prisma.itemType.findMany({
+      where: { OR: [{ isSystem: true }, { userId }] },
+      select: { id: true, name: true, isSystem: true },
+    }),
+    prisma.item.groupBy({
+      by: ["itemTypeId"],
+      where: { userId },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const countByTypeId = new Map(counts.map((row) => [row.itemTypeId, row._count._all]));
+  return types
+    .sort(
+      (a, b) =>
+        Number(b.isSystem) - Number(a.isSystem) ||
+        getSystemTypeOrder(a.name) - getSystemTypeOrder(b.name) ||
+        a.name.localeCompare(b.name),
+    )
+    .map(({ id, name }) => ({ id, name, itemCount: countByTypeId.get(id) ?? 0 }));
+});
+
+export const getPinnedItems =cache(async (userId: string): Promise<DashboardItem[]> => {
   const items = await prisma.item.findMany({
     where: { userId, isPinned: true },
     orderBy: newestFirst,

@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export interface CollectionSummary {
@@ -28,30 +29,65 @@ function rankTypesByUsage(typeNames: string[]): string[] {
     .map(([name]) => name);
 }
 
+export interface SidebarCollections {
+  favorites: CollectionSummary[];
+  /** Most recently updated non-favorite collections */
+  recents: CollectionSummary[];
+}
+
+const collectionSummarySelect = {
+  id: true,
+  name: true,
+  description: true,
+  isFavorite: true,
+  items: { select: { item: { select: { itemType: { select: { name: true } } } } } },
+} satisfies Prisma.CollectionSelect;
+
+type CollectionSummaryRow = Prisma.CollectionGetPayload<{
+  select: typeof collectionSummarySelect;
+}>;
+
+function toCollectionSummary({ items, ...collection }: CollectionSummaryRow): CollectionSummary {
+  const typeNames = rankTypesByUsage(items.map(({ item }) => item.itemType.name));
+  return {
+    ...collection,
+    itemCount: items.length,
+    typeNames,
+    dominantType: typeNames[0] ?? null,
+  };
+}
+
 export const getRecentCollections = cache(
   async (userId: string, limit: number): Promise<CollectionSummary[]> => {
     const collections = await prisma.collection.findMany({
       where: { userId },
       orderBy: { updatedAt: "desc" },
       take: limit,
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        isFavorite: true,
-        items: { select: { item: { select: { itemType: { select: { name: true } } } } } },
-      },
+      select: collectionSummarySelect,
     });
+    return collections.map(toCollectionSummary);
+  },
+);
 
-    return collections.map(({ items, ...collection }) => {
-      const typeNames = rankTypesByUsage(items.map(({ item }) => item.itemType.name));
-      return {
-        ...collection,
-        itemCount: items.length,
-        typeNames,
-        dominantType: typeNames[0] ?? null,
-      };
-    });
+export const getSidebarCollections = cache(
+  async (userId: string, recentLimit: number): Promise<SidebarCollections> => {
+    const [favorites, recents] = await Promise.all([
+      prisma.collection.findMany({
+        where: { userId, isFavorite: true },
+        orderBy: { name: "asc" },
+        select: collectionSummarySelect,
+      }),
+      prisma.collection.findMany({
+        where: { userId, isFavorite: false },
+        orderBy: { updatedAt: "desc" },
+        take: recentLimit,
+        select: collectionSummarySelect,
+      }),
+    ]);
+    return {
+      favorites: favorites.map(toCollectionSummary),
+      recents: recents.map(toCollectionSummary),
+    };
   },
 );
 

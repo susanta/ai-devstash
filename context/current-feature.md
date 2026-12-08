@@ -1,35 +1,34 @@
 # Current Feature
 
-Dashboard Items — replace the mock pinned and recent items in the dashboard main area with real items from the Neon database via Prisma.
+Stats & Sidebar — show dashboard stats from the database and replace the mock sidebar item types and collections with real data from the Neon database via Prisma.
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
-- Add item data-fetching functions to `src/lib/db/items.ts` (pinned items, recent items)
-- Fetch items directly in the dashboard server component (no API route, no client fetching)
-- **Pinned items:** cards for the user's pinned items; if there are none, the section is not rendered at all
-- **Recent items:** list of the 10 most recent items
-- Item card icon and border color come from the item's type
-- Keep everything currently shown: type icon, title, description, content/URL preview (pinned cards), favorite star, tags and date
-- Keep the current design and layout
-- Keep the stats display (stats cards and summary line) on database counts
+- Display stats from database data, keeping the current design/layout
+- Display item types in the sidebar with their icons, linking to `/items/[typename]`
+- Add a "View all collections" link under the sidebar collections list that goes to `/collections`
+- Keep the star icons for favorite collections; for recent collections, show a colored circle based on the most-used item type in each collection
+- Add the database functions to `src/lib/db/items.ts` (use `src/lib/db/collections.ts` for reference)
 
 ## Notes
 
-- `src/lib/db/items.ts` extended with `getPinnedItems` and `getRecentItems` (`getItemStats` unchanged); both return a `DashboardItem` with type name, tags and a `preview` (content, URL or file name)
-- Items are ordered by `updatedAt` desc with `id` as a tiebreaker, so items saved in the same instant keep a stable order
-- No auth yet — uses `getCurrentUser()` from `src/lib/db/users.ts` (seeded demo user)
-- Pinned and recent items render inside `<Suspense>` with skeleton fallbacks (Cache Components); `/dashboard` still builds as Partial Prerender
-- Pinned section returns nothing when there are no pinned items; recent items shows "No items yet." when empty
-- The seed has no tags yet, so tag lists render empty until tags are added
-- Verified on the dev DB: 3 pinned items, 10 recent items, stats and collections unchanged
-- Removed unused mock item helpers (`getPinnedItems`, `getRecentItems`, `getItemTypeById`) from `src/lib/dashboard.ts`; `formatShortDate` now accepts a `Date`. The sidebar still uses mock data and is out of scope
-- Spec: @context/features/dashboard-items-spec.md
-- Visual reference: @context/screenshots/dashboard-ui-main.png
-- Related: @context/features/dashboard-collections-spec.md, @context/features/dashboard-phase-3-spec.md
+- Stats cards and summary line already read from the database (`getItemStats`, `getCollectionStats`); no change needed
+- `getSidebarItemTypes` in `src/lib/db/items.ts` — system types (plus the user's custom types) with per-type item counts via `groupBy`, in the system type order from `ITEM_TYPE_ICONS`
+- `getSidebarCollections` in `src/lib/db/collections.ts` — favorites (by name) and the 5 most recent non-favorite collections; shares a select/mapper with `getRecentCollections`
+- Recent collections show a colored dot (`ITEM_TYPE_DOT_COLORS`) from the most-used type; gray when empty. Favorites keep the star
+- PRO badge on file/image types comes from `PRO_ITEM_TYPES` (not stored in the DB)
+- "View all collections" link to `/collections` (route not built yet)
+- Sidebar types and collections stream in `<Suspense>` with skeletons; empty collection groups are hidden
+- Removed unused mock collection helpers from `src/lib/dashboard.ts`
+- Out of scope: the sidebar user area and the "Welcome back" name still use the mock `currentUser`
+- Verified on the dev DB: snippet 4, prompt 3, command 5, link 6 (18 total); 2 favorites, 3 recents (link, command, link dots)
+- No auth yet — use `getCurrentUser()` from `src/lib/db/users.ts` (seeded demo user)
+- Spec: @context/features/stats-sidebar-spec.md
+- Reference: @src/lib/db/collections.ts
 
 ## History
 

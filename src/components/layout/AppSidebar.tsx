@@ -1,5 +1,6 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { Folder, Settings, Star } from "lucide-react";
+import { ArrowRight, Settings, Star } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -15,16 +16,23 @@ import {
   SidebarMenuItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
+  ITEM_TYPE_DOT_COLORS,
   ITEM_TYPE_ICONS,
   ITEM_TYPE_TEXT_COLORS,
+  PRO_ITEM_TYPES,
   getItemTypeHref,
   getItemTypeLabel,
 } from "@/lib/constants/item-types";
-import { getFavoriteCollections, getRecentCollections } from "@/lib/dashboard";
-import { currentUser, itemTypes, type MockCollection } from "@/lib/mock-data";
+import { getSidebarCollections, type CollectionSummary } from "@/lib/db/collections";
+import { getSidebarItemTypes } from "@/lib/db/items";
+import { getCurrentUser } from "@/lib/db/users";
+import { cn } from "@/lib/utils";
+import { currentUser } from "@/lib/mock-data";
 
 const RECENT_COLLECTIONS_LIMIT = 5;
+const SYSTEM_TYPE_COUNT = 7;
 
 function getInitials(name: string): string {
   return name
@@ -35,34 +43,58 @@ function getInitials(name: string): string {
     .toUpperCase();
 }
 
+function SidebarMenuSkeletons({ count }: { count: number }) {
+  return (
+    <SidebarMenu>
+      {Array.from({ length: count }, (_, i) => (
+        <SidebarMenuItem key={i} className="flex h-8 items-center gap-2 px-2">
+          <Skeleton className="size-4 rounded-md" />
+          <Skeleton className="h-4 flex-1 group-data-[collapsible=icon]:hidden" />
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+}
+
+async function TypesMenu() {
+  const user = await getCurrentUser();
+  const types = user ? await getSidebarItemTypes(user.id) : [];
+
+  return (
+    <SidebarMenu>
+      {types.map((type) => {
+        const Icon = ITEM_TYPE_ICONS[type.name];
+        const label = getItemTypeLabel(type.name);
+        return (
+          <SidebarMenuItem key={type.id}>
+            <SidebarMenuButton
+              tooltip={label}
+              render={<Link href={getItemTypeHref(type.name)} />}
+            >
+              {Icon && <Icon className={ITEM_TYPE_TEXT_COLORS[type.name]} />}
+              <span>{label}</span>
+              {PRO_ITEM_TYPES.has(type.name) && (
+                <Badge variant="outline" className="mr-6 ml-auto h-4 px-1 text-[10px]">
+                  PRO
+                </Badge>
+              )}
+            </SidebarMenuButton>
+            <SidebarMenuBadge>{type.itemCount}</SidebarMenuBadge>
+          </SidebarMenuItem>
+        );
+      })}
+    </SidebarMenu>
+  );
+}
+
 function TypesGroup() {
   return (
     <SidebarGroup>
       <SidebarGroupLabel>Types</SidebarGroupLabel>
       <SidebarGroupContent>
-        <SidebarMenu>
-          {itemTypes.map((type) => {
-            const Icon = ITEM_TYPE_ICONS[type.name];
-            const label = getItemTypeLabel(type.name);
-            return (
-              <SidebarMenuItem key={type.id}>
-                <SidebarMenuButton
-                  tooltip={label}
-                  render={<Link href={getItemTypeHref(type.name)} />}
-                >
-                  <Icon className={ITEM_TYPE_TEXT_COLORS[type.name]} />
-                  <span>{label}</span>
-                  {type.isPro && (
-                    <Badge variant="outline" className="mr-6 ml-auto h-4 px-1 text-[10px]">
-                      PRO
-                    </Badge>
-                  )}
-                </SidebarMenuButton>
-                <SidebarMenuBadge>{type.itemCount}</SidebarMenuBadge>
-              </SidebarMenuItem>
-            );
-          })}
-        </SidebarMenu>
+        <Suspense fallback={<SidebarMenuSkeletons count={SYSTEM_TYPE_COUNT} />}>
+          <TypesMenu />
+        </Suspense>
       </SidebarGroupContent>
     </SidebarGroup>
   );
@@ -70,11 +102,13 @@ function TypesGroup() {
 
 interface CollectionsGroupProps {
   label: string;
-  collections: MockCollection[];
+  collections: CollectionSummary[];
   favorite?: boolean;
 }
 
 function CollectionsGroup({ label, collections, favorite }: CollectionsGroupProps) {
+  if (collections.length === 0) return null;
+
   return (
     <SidebarGroup>
       <SidebarGroupLabel>{label}</SidebarGroupLabel>
@@ -89,7 +123,16 @@ function CollectionsGroup({ label, collections, favorite }: CollectionsGroupProp
                 {favorite ? (
                   <Star className="fill-note text-note" />
                 ) : (
-                  <Folder className="text-muted-foreground" />
+                  <span className="flex size-4 shrink-0 items-center justify-center">
+                    <span
+                      className={cn(
+                        "size-2.5 rounded-full",
+                        (collection.dominantType &&
+                          ITEM_TYPE_DOT_COLORS[collection.dominantType]) ||
+                          "bg-muted-foreground",
+                      )}
+                    />
+                  </span>
                 )}
                 <span>{collection.name}</span>
               </SidebarMenuButton>
@@ -97,6 +140,51 @@ function CollectionsGroup({ label, collections, favorite }: CollectionsGroupProp
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
+
+function ViewAllCollectionsLink() {
+  return (
+    <SidebarGroup className="pt-0">
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            tooltip="View all collections"
+            render={<Link href="/collections" />}
+            className="text-muted-foreground"
+          >
+            <ArrowRight />
+            <span>View all collections</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    </SidebarGroup>
+  );
+}
+
+async function CollectionsGroups() {
+  const user = await getCurrentUser();
+  const { favorites, recents } = user
+    ? await getSidebarCollections(user.id, RECENT_COLLECTIONS_LIMIT)
+    : { favorites: [], recents: [] };
+
+  return (
+    <>
+      <CollectionsGroup label="Favorites" collections={favorites} favorite />
+      <CollectionsGroup label="Recent Collections" collections={recents} />
+      <ViewAllCollectionsLink />
+    </>
+  );
+}
+
+function CollectionsGroupsSkeleton() {
+  return (
+    <SidebarGroup>
+      <SidebarGroupLabel>Collections</SidebarGroupLabel>
+      <SidebarGroupContent>
+        <SidebarMenuSkeletons count={RECENT_COLLECTIONS_LIMIT} />
       </SidebarGroupContent>
     </SidebarGroup>
   );
@@ -135,12 +223,6 @@ function UserArea() {
 }
 
 export function AppSidebar() {
-  const favoriteCollections = getFavoriteCollections();
-  const recentCollections = getRecentCollections({
-    limit: RECENT_COLLECTIONS_LIMIT,
-    excludeFavorites: true,
-  });
-
   return (
     <Sidebar
       collapsible="icon"
@@ -149,8 +231,9 @@ export function AppSidebar() {
       <SidebarContent>
         <TypesGroup />
         <SidebarSeparator />
-        <CollectionsGroup label="Favorites" collections={favoriteCollections} favorite />
-        <CollectionsGroup label="Recent Collections" collections={recentCollections} />
+        <Suspense fallback={<CollectionsGroupsSkeleton />}>
+          <CollectionsGroups />
+        </Suspense>
       </SidebarContent>
       <SidebarFooter className="border-t">
         <UserArea />

@@ -49,6 +49,27 @@ export const ITEM_TYPE_RING_COLORS: Record<string, string> = {
   link: "ring-link/30 hover:ring-link/60",
 };
 
+export const ITEM_TYPE_DOT_COLORS: Record<string, string> = {
+  snippet: "bg-snippet",
+  prompt: "bg-prompt",
+  command: "bg-command",
+  note: "bg-note",
+  file: "bg-file",
+  image: "bg-image",
+  link: "bg-link",
+};
+
+/** Item types that require a Pro subscription */
+export const PRO_ITEM_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
+
+const SYSTEM_TYPE_ORDER = Object.keys(ITEM_TYPE_ICONS);
+
+/** Display position of a system type; unknown (custom) types sort last. */
+export function getSystemTypeOrder(typeName: string): number {
+  const index = SYSTEM_TYPE_ORDER.indexOf(typeName);
+  return index === -1 ? SYSTEM_TYPE_ORDER.length : index;
+}
+
 export function getItemTypeHref(typeName: string): string {
   return `/items/${typeName}s`;
 }
