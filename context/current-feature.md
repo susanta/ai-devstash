@@ -1,6 +1,6 @@
 # Current Feature
 
-Dashboard UI Phase 3 — main content area with stats cards, recent collections, pinned items and recent items (phase 3 of 3).
+Database Setup — Prisma 7 ORM with Neon PostgreSQL (serverless), initial schema, NextAuth models and migrations.
 
 ## Status
 
@@ -8,18 +8,23 @@ Completed
 
 ## Goals
 
-- The main area to the right of the sidebar
-- Recent collections
-- Pinned items
-- 10 recent items
-- 4 stats cards at the top: number of items, collections, favorite items and favorite collections (not in screenshot)
+- Install and configure Prisma 7 (follow the Prisma 7 upgrade guide; it has breaking changes)
+- Connect to Neon PostgreSQL (serverless) via `DATABASE_URL` (development branch)
+- Create the initial schema from the data models in `context/project-overview.md` (User, Item, ItemType, Collection, ItemCollection, Tag)
+- Include NextAuth models (Account, Session, VerificationToken)
+- Add appropriate indexes and cascade deletes
+- Create the initial migration with `prisma migrate dev` (never `db push`)
+- Add a Prisma client singleton at `src/lib/prisma.ts`
 
 ## Notes
 
-- Use data from `src/lib/mock-data.ts`, imported directly until the database is implemented
-- Spec: @context/features/dashboard-phase-3-spec.md
-- Visual reference: @context/screenshots/dashboard-ui-main.png
-- Related: @context/project-overview.md, @context/features/dashboard-phase-1-spec.md, @context/features/dashboard-phase-2-spec.md
+- `DATABASE_URL` points to the Neon development branch; a separate production branch uses `prisma migrate deploy`
+- ALWAYS create migrations — never push schema changes directly unless specified
+- The schema will evolve; this is the starting point
+- Prisma 7 upgrade guide: https://www.prisma.io/docs/orm/more/upgrade-guides/upgrading-versions/upgrading-to-prisma-7
+- Prisma quickstart: https://www.prisma.io/docs/getting-started/prisma-orm/quickstart/prisma-postgres
+- Spec: @context/features/database-spec.md
+- Related: @context/project-overview.md, @context/coding-standards.md
 
 ## History
 
@@ -29,3 +34,4 @@ Completed
 - Dashboard UI Phase 2 — collapsible ShadCN sidebar (icon mode on desktop, drawer on mobile), item types with colored icons linking to `/items/TYPE`, favorite and recent collections, user avatar area, hamburger/panel toggle in top bar, type color theme tokens (Completed)
 - Fix: sidebar icon colors — moved type color tokens into `@theme inline` (Completed)
 - Dashboard UI Phase 3 — main area with 4 stats cards, recent collections grid, pinned item cards with content preview, 10 recent items list, type-colored card borders (Completed)
+- Database Setup — Prisma 7 (`prisma-client` generator, `prisma.config.ts`, `@prisma/adapter-pg`) with Neon PostgreSQL, initial schema + NextAuth models via `init` migration, Prisma client singleton, idempotent seed for system item types, `scripts/test-db.ts` connection test (Completed)
