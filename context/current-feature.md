@@ -1,6 +1,6 @@
 # Current Feature
 
-Dashboard Collections — replace the mock collection data in the dashboard main area with real collections from the Neon database via Prisma.
+Dashboard Items — replace the mock pinned and recent items in the dashboard main area with real items from the Neon database via Prisma.
 
 ## Status
 
@@ -8,26 +8,28 @@ Completed
 
 ## Goals
 
-- Create `src/lib/db/collections.ts` with the collection data-fetching functions
-- Fetch collections directly in the dashboard server component (no API route, no client fetching)
-- Show up to 6 recent collection cards, keeping the current card design and layout
-- Card border color comes from the most-used item type in that collection
-- Show small icons for every item type present in the collection
-- Update the stats cards and summary line to use database counts instead of mock data (collections and items)
+- Add item data-fetching functions to `src/lib/db/items.ts` (pinned items, recent items)
+- Fetch items directly in the dashboard server component (no API route, no client fetching)
+- **Pinned items:** cards for the user's pinned items; if there are none, the section is not rendered at all
+- **Recent items:** list of the 10 most recent items
+- Item card icon and border color come from the item's type
+- Keep everything currently shown: type icon, title, description, content/URL preview (pinned cards), favorite star, tags and date
+- Keep the current design and layout
+- Keep the stats display (stats cards and summary line) on database counts
 
 ## Notes
 
-- Out of scope: the pinned and recent item lists stay on mock data for now — that comes later
-- The sidebar still uses mock collections (spec covers the main area only)
-- No auth yet — `src/lib/db/users.ts` `getCurrentUser()` returns the seeded demo user (`demo@devstash.io`) until NextAuth is set up; it calls `connection()` so it only runs per request, never during build
-- Data functions: `src/lib/db/collections.ts` (`getRecentCollections`, `getCollectionStats`) and `src/lib/db/items.ts` (`getItemStats`), wrapped in `React.cache` so repeated calls in one request share a result
-- Collections are ordered by `updatedAt` desc; item types are ranked by usage (ties alphabetical) — the first sets the card border color
-- Cache Components is enabled, so DB-backed parts (summary line, stats cards, collections) render inside `<Suspense>` with skeleton fallbacks; `/dashboard` builds as Partial Prerender
-- Mock `getDashboardStats` removed from `src/lib/dashboard.ts` (no longer used)
-- The seed has 5 collections, so the grid shows 5 cards (up to 6 when more exist)
-- Spec: @context/features/dashboard-collections-spec.md
+- `src/lib/db/items.ts` extended with `getPinnedItems` and `getRecentItems` (`getItemStats` unchanged); both return a `DashboardItem` with type name, tags and a `preview` (content, URL or file name)
+- Items are ordered by `updatedAt` desc with `id` as a tiebreaker, so items saved in the same instant keep a stable order
+- No auth yet — uses `getCurrentUser()` from `src/lib/db/users.ts` (seeded demo user)
+- Pinned and recent items render inside `<Suspense>` with skeleton fallbacks (Cache Components); `/dashboard` still builds as Partial Prerender
+- Pinned section returns nothing when there are no pinned items; recent items shows "No items yet." when empty
+- The seed has no tags yet, so tag lists render empty until tags are added
+- Verified on the dev DB: 3 pinned items, 10 recent items, stats and collections unchanged
+- Removed unused mock item helpers (`getPinnedItems`, `getRecentItems`, `getItemTypeById`) from `src/lib/dashboard.ts`; `formatShortDate` now accepts a `Date`. The sidebar still uses mock data and is out of scope
+- Spec: @context/features/dashboard-items-spec.md
 - Visual reference: @context/screenshots/dashboard-ui-main.png
-- Related: @context/features/dashboard-phase-3-spec.md, @context/features/seed-spec.md
+- Related: @context/features/dashboard-collections-spec.md, @context/features/dashboard-phase-3-spec.md
 
 ## History
 
@@ -40,3 +42,4 @@ Completed
 - Database Setup — Prisma 7 (`prisma-client` generator, `prisma.config.ts`, `@prisma/adapter-pg`) with Neon PostgreSQL, initial schema + NextAuth models via `init` migration, Prisma client singleton, idempotent seed for system item types, `scripts/test-db.ts` connection test (Completed)
 - Seed Data — demo user (bcryptjs, 12 rounds), 7 system item types, 5 collections with 18 items (`prisma/seed.ts` + `prisma/seed-data.ts`), re-runnable seed, `scripts/test-db.ts` expanded to fetch, display and verify the demo data (Completed)
 - Dashboard Collections — recent collection cards, stats cards and summary line now read from Neon via Prisma (`src/lib/db/collections.ts`, `items.ts`, `users.ts`), border color from most-used type, type icons per collection, Suspense + skeletons for streamed DB data (Completed)
+- Dashboard Items — pinned item cards and 10 recent items now read from Neon via Prisma (`getPinnedItems`, `getRecentItems` in `src/lib/db/items.ts`), type-based icons and borders, pinned section hidden when empty, skeleton fallbacks, mock item helpers removed (Completed)

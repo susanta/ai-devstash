@@ -1,9 +1,54 @@
 import { cache } from "react";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 
 export interface ItemStats {
   totalItems: number;
   favoriteItems: number;
+}
+
+export interface DashboardItem {
+  id: string;
+  title: string;
+  description: string | null;
+  /** Text content, URL or file name — whatever best previews the item */
+  preview: string | null;
+  isFavorite: boolean;
+  isPinned: boolean;
+  updatedAt: Date;
+  typeName: string;
+  tags: string[];
+}
+
+const dashboardItemSelect = {
+  id: true,
+  title: true,
+  description: true,
+  content: true,
+  url: true,
+  fileName: true,
+  isFavorite: true,
+  isPinned: true,
+  updatedAt: true,
+  itemType: { select: { name: true } },
+  tags: { select: { name: true }, orderBy: { name: "asc" } },
+} satisfies Prisma.ItemSelect;
+
+// Newest first; id breaks ties so items saved in the same instant keep a stable order.
+const newestFirst: Prisma.ItemOrderByWithRelationInput[] = [
+  { updatedAt: "desc" },
+  { id: "desc" },
+];
+
+type DashboardItemRow = Prisma.ItemGetPayload<{ select: typeof dashboardItemSelect }>;
+
+function toDashboardItem({ content, url, fileName, itemType, tags, ...item }: DashboardItemRow): DashboardItem {
+  return {
+    ...item,
+    preview: content ?? url ?? fileName,
+    typeName: itemType.name,
+    tags: tags.map((tag) => tag.name),
+  };
 }
 
 export const getItemStats = cache(async (userId: string): Promise<ItemStats> => {
@@ -13,3 +58,24 @@ export const getItemStats = cache(async (userId: string): Promise<ItemStats> => 
   ]);
   return { totalItems, favoriteItems };
 });
+
+export const getPinnedItems = cache(async (userId: string): Promise<DashboardItem[]> => {
+  const items = await prisma.item.findMany({
+    where: { userId, isPinned: true },
+    orderBy: newestFirst,
+    select: dashboardItemSelect,
+  });
+  return items.map(toDashboardItem);
+});
+
+export const getRecentItems = cache(
+  async (userId: string, limit: number): Promise<DashboardItem[]> => {
+    const items = await prisma.item.findMany({
+      where: { userId },
+      orderBy: newestFirst,
+      take: limit,
+      select: dashboardItemSelect,
+    });
+    return items.map(toDashboardItem);
+  },
+);

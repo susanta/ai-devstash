@@ -1,11 +1,4 @@
-import {
-  collections,
-  itemTypes,
-  items,
-  type MockCollection,
-  type MockItem,
-  type MockItemType,
-} from "@/lib/mock-data";
+import { collections, items, type MockCollection } from "@/lib/mock-data";
 
 export interface DashboardStats {
   totalItems: number;
@@ -31,10 +24,6 @@ function getLastActivity(collectionId: string): number {
     .reduce((latest, item) => Math.max(latest, Date.parse(item.updatedAt)), 0);
 }
 
-function byUpdatedAtDesc(a: MockItem, b: MockItem): number {
-  return Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
-}
-
 export function getRecentCollections({
   limit,
   excludeFavorites = false,
@@ -49,18 +38,6 @@ export function getFavoriteCollections(): MockCollection[] {
   return collections.filter((collection) => collection.isFavorite);
 }
 
-export function getPinnedItems(): MockItem[] {
-  return items.filter((item) => item.isPinned).sort(byUpdatedAtDesc);
-}
-
-export function getRecentItems(limit: number): MockItem[] {
-  return [...items].sort(byUpdatedAtDesc).slice(0, limit);
-}
-
-export function getItemTypeById(id: string): MockItemType | undefined {
-  return itemTypes.find((type) => type.id === id);
-}
-
-export function formatShortDate(iso: string): string {
-  return DATE_FORMAT.format(new Date(iso));
+export function formatShortDate(date: Date | string): string {
+  return DATE_FORMAT.format(new Date(date));
 }

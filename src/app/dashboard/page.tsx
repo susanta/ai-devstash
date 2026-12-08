@@ -1,15 +1,15 @@
 import { Suspense } from "react";
-import { PinnedItems } from "@/components/dashboard/PinnedItems";
+import { PinnedItems, PinnedItemsSkeleton } from "@/components/dashboard/PinnedItems";
 import {
   RecentCollections,
   RecentCollectionsSkeleton,
 } from "@/components/dashboard/RecentCollections";
-import { RecentItems } from "@/components/dashboard/RecentItems";
+import { RecentItems, RecentItemsSkeleton } from "@/components/dashboard/RecentItems";
 import { StatsCards, StatsCardsSkeleton } from "@/components/dashboard/StatsCards";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getPinnedItems, getRecentItems, type DashboardStats } from "@/lib/dashboard";
+import type { DashboardStats } from "@/lib/dashboard";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
-import { getItemStats } from "@/lib/db/items";
+import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
 import { getCurrentUser } from "@/lib/db/users";
 import { currentUser } from "@/lib/mock-data";
 
@@ -53,6 +53,18 @@ async function RecentCollectionsSection() {
   return <RecentCollections collections={collections} />;
 }
 
+async function PinnedItemsSection() {
+  const user = await getCurrentUser();
+  const items = user ? await getPinnedItems(user.id) : [];
+  return <PinnedItems items={items} />;
+}
+
+async function RecentItemsSection() {
+  const user = await getCurrentUser();
+  const items = user ? await getRecentItems(user.id, RECENT_ITEMS_LIMIT) : [];
+  return <RecentItems items={items} />;
+}
+
 export default function DashboardPage() {
   const firstName = currentUser.name.split(" ")[0];
 
@@ -70,8 +82,12 @@ export default function DashboardPage() {
       <Suspense fallback={<RecentCollectionsSkeleton count={RECENT_COLLECTIONS_LIMIT} />}>
         <RecentCollectionsSection />
       </Suspense>
-      <PinnedItems items={getPinnedItems()} />
-      <RecentItems items={getRecentItems(RECENT_ITEMS_LIMIT)} />
+      <Suspense fallback={<PinnedItemsSkeleton />}>
+        <PinnedItemsSection />
+      </Suspense>
+      <Suspense fallback={<RecentItemsSkeleton count={RECENT_ITEMS_LIMIT} />}>
+        <RecentItemsSection />
+      </Suspense>
     </div>
   );
 }
