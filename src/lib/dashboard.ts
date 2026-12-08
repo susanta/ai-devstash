@@ -57,15 +57,6 @@ export function getRecentItems(limit: number): MockItem[] {
   return [...items].sort(byUpdatedAtDesc).slice(0, limit);
 }
 
-export function getDashboardStats(): DashboardStats {
-  return {
-    totalItems: itemTypes.reduce((sum, type) => sum + type.itemCount, 0),
-    totalCollections: collections.length,
-    favoriteItems: items.filter((item) => item.isFavorite).length,
-    favoriteCollections: getFavoriteCollections().length,
-  };
-}
-
 export function getItemTypeById(id: string): MockItemType | undefined {
   return itemTypes.find((type) => type.id === id);
 }

@@ -1,5 +1,6 @@
 import { FolderOpen, Layers, Star, type LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { DashboardStats } from "@/lib/dashboard";
 
 interface StatsCardsProps {
@@ -29,6 +30,19 @@ export function StatsCards({ stats }: StatsCardsProps) {
             <Icon className="size-4" />
           </div>
           <span className="text-2xl font-semibold tabular-nums">{value}</span>
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function StatsCardsSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      {Array.from({ length: 4 }, (_, i) => (
+        <Card key={i} className="gap-1 px-4">
+          <Skeleton className="h-4 w-24" />
+          <Skeleton className="h-8 w-10" />
         </Card>
       ))}
     </div>
