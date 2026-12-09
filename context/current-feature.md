@@ -1,34 +1,25 @@
-# Current Feature
+# Current Feature: Add Pro Badge to Sidebar
 
-Stats & Sidebar — show dashboard stats from the database and replace the mock sidebar item types and collections with real data from the Neon database via Prisma.
+Add a PRO badge to the File and Image item types in the sidebar.
 
 ## Status
 
-Completed
+In Progress
 
 ## Goals
 
-- Display stats from database data, keeping the current design/layout
-- Display item types in the sidebar with their icons, linking to `/items/[typename]`
-- Add a "View all collections" link under the sidebar collections list that goes to `/collections`
-- Keep the star icons for favorite collections; for recent collections, show a colored circle based on the most-used item type in each collection
-- Add the database functions to `src/lib/db/items.ts` (use `src/lib/db/collections.ts` for reference)
+- Show a PRO badge next to the File and Image types in the sidebar
+- Use the ShadCN UI `Badge` component
+- Keep the badge clean and subtle
+- Show the text "PRO" in all uppercase
 
 ## Notes
 
-- Stats cards and summary line already read from the database (`getItemStats`, `getCollectionStats`); no change needed
-- `getSidebarItemTypes` in `src/lib/db/items.ts` — system types (plus the user's custom types) with per-type item counts via `groupBy`, in the system type order from `ITEM_TYPE_ICONS`
-- `getSidebarCollections` in `src/lib/db/collections.ts` — favorites (by name) and the 5 most recent non-favorite collections; shares a select/mapper with `getRecentCollections`
-- Recent collections show a colored dot (`ITEM_TYPE_DOT_COLORS`) from the most-used type; gray when empty. Favorites keep the star
-- PRO badge on file/image types comes from `PRO_ITEM_TYPES` (not stored in the DB)
-- "View all collections" link to `/collections` (route not built yet)
-- Sidebar types and collections stream in `<Suspense>` with skeletons; empty collection groups are hidden
-- Removed unused mock collection helpers from `src/lib/dashboard.ts`
-- Out of scope: the sidebar user area and the "Welcome back" name still use the mock `currentUser`
-- Verified on the dev DB: snippet 4, prompt 3, command 5, link 6 (18 total); 2 favorites, 3 recents (link, command, link dots)
-- No auth yet — use `getCurrentUser()` from `src/lib/db/users.ts` (seeded demo user)
-- Spec: @context/features/stats-sidebar-spec.md
-- Reference: @src/lib/db/collections.ts
+- A basic version already exists: [AppSidebar.tsx:76-80](src/components/layout/AppSidebar.tsx#L76-L80) renders an outline `Badge` reading "PRO" when the type is in `PRO_ITEM_TYPES` (`src/lib/constants/item-types.ts`). This feature is mainly about refining how it looks
+- Which types are Pro comes from the hard-coded `PRO_ITEM_TYPES` set (`file`, `image`), not from the database
+- The badge must not clash with the item count (`SidebarMenuBadge`) on the right, and must stay hidden when the sidebar collapses to icon mode
+- Out of scope: the user-area PRO badge (`currentUser.isPro`, still mock data)
+- Spec: @context/features/add-pro-badge-sidebar.md
 
 ## History
 

@@ -74,7 +74,10 @@ async function TypesMenu() {
               {Icon && <Icon className={ITEM_TYPE_TEXT_COLORS[type.name]} />}
               <span>{label}</span>
               {PRO_ITEM_TYPES.has(type.name) && (
-                <Badge variant="outline" className="mr-6 ml-auto h-4 px-1 text-[10px]">
+                <Badge
+                  variant="outline"
+                  className="mr-6 ml-auto h-4 border-sidebar-border px-1.5 text-[10px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase group-data-[collapsible=icon]:hidden"
+                >
                   PRO
                 </Badge>
               )}
