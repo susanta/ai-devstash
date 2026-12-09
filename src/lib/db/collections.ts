@@ -70,11 +70,16 @@ export const getRecentCollections = cache(
 );
 
 export const getSidebarCollections = cache(
-  async (userId: string, recentLimit: number): Promise<SidebarCollections> => {
+  async (
+    userId: string,
+    favoriteLimit: number,
+    recentLimit: number,
+  ): Promise<SidebarCollections> => {
     const [favorites, recents] = await Promise.all([
       prisma.collection.findMany({
         where: { userId, isFavorite: true },
         orderBy: { name: "asc" },
+        take: favoriteLimit,
         select: collectionSummarySelect,
       }),
       prisma.collection.findMany({

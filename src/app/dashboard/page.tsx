@@ -15,6 +15,7 @@ import { currentUser } from "@/lib/mock-data";
 
 const RECENT_COLLECTIONS_LIMIT = 6;
 const RECENT_ITEMS_LIMIT = 10;
+const PINNED_ITEMS_LIMIT = 6;
 const EMPTY_STATS: DashboardStats = {
   totalItems: 0,
   totalCollections: 0,
@@ -55,7 +56,7 @@ async function RecentCollectionsSection() {
 
 async function PinnedItemsSection() {
   const user = await getCurrentUser();
-  const items = user ? await getPinnedItems(user.id) : [];
+  const items = user ? await getPinnedItems(user.id, PINNED_ITEMS_LIMIT) : [];
   return <PinnedItems items={items} />;
 }
 

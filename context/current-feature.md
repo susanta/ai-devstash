@@ -1,16 +1,22 @@
-# Current Feature
+# Code Scan Quick Wins
 
 ## Status
 
-Not Started
+Complete
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Add a `limit` to `getPinnedItems` (`src/lib/db/items.ts`) via a `PINNED_ITEMS_LIMIT` constant, matching how `getRecentItems` takes a limit
+- Add a `take` limit to the sidebar favorite collections query (`src/lib/db/collections.ts`)
+- Add `src/app/dashboard/error.tsx` — client error boundary with a friendly message and a retry button calling `retry()`
+- Fix formatting: missing space in `getPinnedItems =cache(` (`src/lib/db/items.ts:94`)
+- Remove the `/* config options here */` placeholder comment from `next.config.ts`
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Source: code-scanner audit — only Low findings with little to no risk are included
+- No schema changes, no data-shape changes, no new dependencies
+- Deferred (higher risk or larger scope): mock `currentUser` → DB user, collection summary counting, trimming item `content`, splitting `AppSidebar.tsx`, deleting `mock-data.ts`, `updatedAt` indexes (needs migration), seed password from env, shared `SYSTEM_TYPE_NAMES` refactor
 
 ## History
 

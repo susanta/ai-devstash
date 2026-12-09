@@ -31,6 +31,7 @@ import { getCurrentUser } from "@/lib/db/users";
 import { cn } from "@/lib/utils";
 import { currentUser } from "@/lib/mock-data";
 
+const FAVORITE_COLLECTIONS_LIMIT = 10;
 const RECENT_COLLECTIONS_LIMIT = 5;
 const SYSTEM_TYPE_COUNT = 7;
 
@@ -170,7 +171,7 @@ function ViewAllCollectionsLink() {
 async function CollectionsGroups() {
   const user = await getCurrentUser();
   const { favorites, recents } = user
-    ? await getSidebarCollections(user.id, RECENT_COLLECTIONS_LIMIT)
+    ? await getSidebarCollections(user.id, FAVORITE_COLLECTIONS_LIMIT, RECENT_COLLECTIONS_LIMIT)
     : { favorites: [], recents: [] };
 
   return (

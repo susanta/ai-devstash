@@ -91,14 +91,17 @@ export const getSidebarItemTypes = cache(async (userId: string): Promise<Sidebar
     .map(({ id, name }) => ({ id, name, itemCount: countByTypeId.get(id) ?? 0 }));
 });
 
-export const getPinnedItems =cache(async (userId: string): Promise<DashboardItem[]> => {
-  const items = await prisma.item.findMany({
-    where: { userId, isPinned: true },
-    orderBy: newestFirst,
-    select: dashboardItemSelect,
-  });
-  return items.map(toDashboardItem);
-});
+export const getPinnedItems = cache(
+  async (userId: string, limit: number): Promise<DashboardItem[]> => {
+    const items = await prisma.item.findMany({
+      where: { userId, isPinned: true },
+      orderBy: newestFirst,
+      take: limit,
+      select: dashboardItemSelect,
+    });
+    return items.map(toDashboardItem);
+  },
+);
 
 export const getRecentItems = cache(
   async (userId: string, limit: number): Promise<DashboardItem[]> => {
