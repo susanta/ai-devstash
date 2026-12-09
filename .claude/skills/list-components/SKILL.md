@@ -1,4 +1,5 @@
 ---
+name: list-components
 description: List project components
 argument-hint: [subdirectory]
 ---
