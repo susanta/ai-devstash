@@ -1,25 +1,16 @@
-# Current Feature: Add Pro Badge to Sidebar
-
-Add a PRO badge to the File and Image item types in the sidebar.
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Show a PRO badge next to the File and Image types in the sidebar
-- Use the ShadCN UI `Badge` component
-- Keep the badge clean and subtle
-- Show the text "PRO" in all uppercase
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- A basic version already exists: [AppSidebar.tsx:76-80](src/components/layout/AppSidebar.tsx#L76-L80) renders an outline `Badge` reading "PRO" when the type is in `PRO_ITEM_TYPES` (`src/lib/constants/item-types.ts`). This feature is mainly about refining how it looks
-- Which types are Pro comes from the hard-coded `PRO_ITEM_TYPES` set (`file`, `image`), not from the database
-- The badge must not clash with the item count (`SidebarMenuBadge`) on the right, and must stay hidden when the sidebar collapses to icon mode
-- Out of scope: the user-area PRO badge (`currentUser.isPro`, still mock data)
-- Spec: @context/features/add-pro-badge-sidebar.md
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -34,3 +25,4 @@ In Progress
 - Dashboard Collections — recent collection cards, stats cards and summary line now read from Neon via Prisma (`src/lib/db/collections.ts`, `items.ts`, `users.ts`), border color from most-used type, type icons per collection, Suspense + skeletons for streamed DB data (Completed)
 - Dashboard Items — pinned item cards and 10 recent items now read from Neon via Prisma (`getPinnedItems`, `getRecentItems` in `src/lib/db/items.ts`), type-based icons and borders, pinned section hidden when empty, skeleton fallbacks, mock item helpers removed (Completed)
 - Stats & Sidebar — sidebar item types with per-type counts and collections (favorites with stars, recents with most-used-type colored dots) now read from Neon via Prisma (`getSidebarItemTypes`, `getSidebarCollections`), "View all collections" link, Suspense skeletons, mock collection helpers removed; stats already on DB (Completed)
+- Add Pro Badge to Sidebar — subtle outline ShadCN `Badge` reading "PRO" on File and Image types (sidebar border, muted text, uppercase, wider tracking), hidden in icon-collapsed mode; Pro types still from `PRO_ITEM_TYPES` (Completed)
