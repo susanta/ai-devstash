@@ -1,22 +1,16 @@
-# Code Scan Quick Wins
+# Current Feature
 
 ## Status
 
-Complete
+Not Started
 
 ## Goals
 
-- Add a `limit` to `getPinnedItems` (`src/lib/db/items.ts`) via a `PINNED_ITEMS_LIMIT` constant, matching how `getRecentItems` takes a limit
-- Add a `take` limit to the sidebar favorite collections query (`src/lib/db/collections.ts`)
-- Add `src/app/dashboard/error.tsx` — client error boundary with a friendly message and a retry button calling `retry()`
-- Fix formatting: missing space in `getPinnedItems =cache(` (`src/lib/db/items.ts:94`)
-- Remove the `/* config options here */` placeholder comment from `next.config.ts`
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Source: code-scanner audit — only Low findings with little to no risk are included
-- No schema changes, no data-shape changes, no new dependencies
-- Deferred (higher risk or larger scope): mock `currentUser` → DB user, collection summary counting, trimming item `content`, splitting `AppSidebar.tsx`, deleting `mock-data.ts`, `updatedAt` indexes (needs migration), seed password from env, shared `SYSTEM_TYPE_NAMES` refactor
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -32,3 +26,4 @@ Complete
 - Dashboard Items — pinned item cards and 10 recent items now read from Neon via Prisma (`getPinnedItems`, `getRecentItems` in `src/lib/db/items.ts`), type-based icons and borders, pinned section hidden when empty, skeleton fallbacks, mock item helpers removed (Completed)
 - Stats & Sidebar — sidebar item types with per-type counts and collections (favorites with stars, recents with most-used-type colored dots) now read from Neon via Prisma (`getSidebarItemTypes`, `getSidebarCollections`), "View all collections" link, Suspense skeletons, mock collection helpers removed; stats already on DB (Completed)
 - Add Pro Badge to Sidebar — subtle outline ShadCN `Badge` reading "PRO" on File and Image types (sidebar border, muted text, uppercase, wider tracking), hidden in icon-collapsed mode; Pro types still from `PRO_ITEM_TYPES` (Completed)
+- Code Scan Quick Wins — `getPinnedItems` takes a limit (`PINNED_ITEMS_LIMIT = 6`), sidebar favorite collections capped (`FAVORITE_COLLECTIONS_LIMIT = 10`), `src/app/dashboard/error.tsx` error boundary with `retry()`, formatting fix and `next.config.ts` placeholder removed; larger scan findings deferred (Completed)
