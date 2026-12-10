@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { ArrowRight, Settings, Star } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ArrowRight, Star } from "lucide-react";
+import { auth } from "@/auth";
+import { UserMenu } from "@/components/layout/UserMenu";
 import { Badge } from "@/components/ui/badge";
 import {
   Sidebar,
@@ -27,22 +28,12 @@ import {
 } from "@/lib/constants/item-types";
 import { getSidebarCollections, type CollectionSummary } from "@/lib/db/collections";
 import { getSidebarItemTypes } from "@/lib/db/items";
-import { getCurrentUser } from "@/lib/db/users";
+import { getCurrentUser, getUserIsPro } from "@/lib/db/users";
 import { cn } from "@/lib/utils";
-import { currentUser } from "@/lib/mock-data";
 
 const FAVORITE_COLLECTIONS_LIMIT = 10;
 const RECENT_COLLECTIONS_LIMIT = 5;
 const SYSTEM_TYPE_COUNT = 7;
-
-function getInitials(name: string): string {
-  return name
-    .split(" ")
-    .map((part) => part[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-}
 
 function SidebarMenuSkeletons({ count }: { count: number }) {
   return (
@@ -194,35 +185,29 @@ function CollectionsGroupsSkeleton() {
   );
 }
 
-function UserArea() {
+async function UserArea() {
+  const session = await auth();
+  if (!session?.user) return null;
+
+  const { id, name, email, image } = session.user;
+  const isPro = await getUserIsPro(id);
+
   return (
-    <SidebarMenu>
-      <SidebarMenuItem className="flex items-center gap-1">
-        <SidebarMenuButton size="lg" tooltip={currentUser.name}>
-          <Avatar className="size-8">
-            <AvatarFallback>{getInitials(currentUser.name)}</AvatarFallback>
-          </Avatar>
-          <div className="grid min-w-0 flex-1 text-left leading-tight">
-            <span className="flex items-center gap-1.5 truncate font-medium">
-              {currentUser.name}
-              {currentUser.isPro && (
-                <Badge className="h-4 px-1 text-[10px]">PRO</Badge>
-              )}
-            </span>
-            <span className="truncate text-xs text-muted-foreground">
-              {currentUser.email}
-            </span>
-          </div>
-        </SidebarMenuButton>
-        <button
-          type="button"
-          aria-label="Settings"
-          className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden"
-        >
-          <Settings className="size-4" />
-        </button>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <UserMenu
+      user={{ name: name ?? null, email: email ?? null, image: image ?? null, isPro }}
+    />
+  );
+}
+
+function UserAreaSkeleton() {
+  return (
+    <div className="flex h-12 items-center gap-2 px-2">
+      <Skeleton className="size-8 rounded-full" />
+      <div className="grid flex-1 gap-1 group-data-[collapsible=icon]:hidden">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-3 w-32" />
+      </div>
+    </div>
   );
 }
 
@@ -240,7 +225,9 @@ export function AppSidebar() {
         </Suspense>
       </SidebarContent>
       <SidebarFooter className="border-t">
-        <UserArea />
+        <Suspense fallback={<UserAreaSkeleton />}>
+          <UserArea />
+        </Suspense>
       </SidebarFooter>
     </Sidebar>
   );

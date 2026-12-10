@@ -25,7 +25,7 @@ Follow-up fixes that were found in the Auth Phase 1 and Phase 2 reviews and defe
 
 ### 1. Widen the proxy matcher (important)
 
-**Problem:** `src/proxy.ts` only runs on `/dashboard/:path*`. A server component outside that path (for example `/profile` or `/items/*`) that calls `auth()` will rotate the refresh token in the DB, but it can't write the new cookie. About 30 s later (`REFRESH_REUSE_GRACE_MS`) the browser presents the old token, reuse detection fires, and the user is signed out.
+**Problem:** `src/proxy.ts` only runs on the routes listed in its matcher (after phase 3: `/dashboard/:path*`, `/profile/:path*`, `/sign-in`, `/register`). A server component outside that path (for example `/profile` or `/items/*`) that calls `auth()` will rotate the refresh token in the DB, but it can't write the new cookie. About 30 s later (`REFRESH_REUSE_GRACE_MS`) the browser presents the old token, reuse detection fires, and the user is signed out.
 
 **Fix:**
 - Run the proxy on all app routes except `api`, `_next/static`, `_next/image`, `favicon.ico` and static files, so rotation always happens where the cookie can be written

@@ -8,7 +8,7 @@ const emailSchema = z.string().trim().toLowerCase().pipe(z.email("Enter a valid 
 
 export const signInSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1).max(PASSWORD_MAX_LENGTH),
+  password: z.string().min(1, "Password is required").max(PASSWORD_MAX_LENGTH),
 });
 
 export const registerSchema = z
