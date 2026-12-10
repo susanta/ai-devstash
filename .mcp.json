@@ -8,6 +8,14 @@
       "type": "http",
       "url": "https://mcp.context7.com/mcp",
       "headersHelper": "node scripts/context7-headers.mjs"
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "@playwright/mcp@latest"
+      ],
+      "env": {}
     }
   }
 }
