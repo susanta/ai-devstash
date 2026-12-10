@@ -1,16 +1,35 @@
-# Current Feature
+# Current Feature: Auth Phase 1 - NextAuth + GitHub Provider + Refresh Tokens
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- NextAuth v5 (`next-auth@5`, not beta) and `@auth/prisma-adapter` installed
+- Split config: edge-safe `src/auth.config.ts` (providers only) and full `src/auth.ts` (Prisma adapter, `session: { strategy: 'jwt' }`, `maxAge` 7 days)
+- GitHub OAuth provider working with NextAuth's default sign-in page
+- `src/app/api/auth/[...nextauth]/route.ts` exports handlers from `auth.ts`
+- `src/proxy.ts` (`export const proxy = auth(...)`) protects `/dashboard/*` and redirects unauthenticated users to sign-in
+- `src/types/next-auth.d.ts` extends `Session` (`user.id`, `error`) and `JWT` (`id`, `accessTokenExpires`, `refreshToken`, `error`)
+- `RefreshToken` model added through the `add_refresh_tokens` migration, with `refreshTokens` relation on `User`
+- 15-minute access window in the JWT, and a rotating single-use refresh token (hash stored in the DB, 7 days idle, 30 days absolute per family)
+- Reuse detection with a 30 s grace window (racing requests get the same successor); reuse outside the window revokes the whole family
+- Sign-out revokes the token family via `events.signOut`
+- Proxy redirects to sign-in when `session.error === 'RefreshTokenError'`
+- `npm run build` passes
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/auth-phase-1-spec.md`
+- Verify the latest Auth.js and Next.js 16 conventions with Context7 before writing code
+- The Next.js 16 proxy always runs on Node.js, so `proxy.ts` imports `auth` from `@/auth` (the full config). Refresh must happen there or in route handlers/server actions, because server components can't write cookies
+- `auth.config.ts` stays free of Prisma and Node crypto. All refresh logic lives in `auth.ts` callbacks and `src/lib/auth/` (`constants.ts`, `tokens.ts`, `refresh-tokens.ts`)
+- Never expose `refreshToken` through the `session` callback
+- Successor encryption uses AES-256-GCM with a key derived from `AUTH_SECRET` via HKDF. No new env vars (`AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`)
+- GitHub OAuth Apps don't issue provider refresh tokens. This strategy refreshes the app's own session, not GitHub's token
+- Don't set custom `pages.signIn` yet (that comes in phase 3)
+- Schema changes go through `npx prisma migrate dev` only. Use the Neon `development` branch for verification
 
 ## History
 

@@ -29,8 +29,9 @@ model User {
   items       Item[]
   collections Collection[]
   itemTypes   ItemType[]
-  accounts    Account[]
-  sessions    Session[]
+  accounts      Account[]
+  sessions      Session[]
+  refreshTokens RefreshToken[]
 
   @@map("users")
 }
@@ -78,6 +79,28 @@ model VerificationToken {
 
   @@unique([identifier, token])
   @@map("verification_tokens")
+}
+
+// ============================================
+// REFRESH TOKENS (app-level session rotation)
+// ============================================
+model RefreshToken {
+  id                   String    @id @default(cuid())
+  tokenHash            String    @unique
+  familyId             String
+  userId               String
+  expiresAt            DateTime
+  familyExpiresAt      DateTime
+  createdAt            DateTime  @default(now())
+  replacedAt           DateTime?
+  replacedByCiphertext String?   @db.Text // encrypted successor, only usable within the grace window
+  revokedAt            DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
 }
 
 // ============================================
