@@ -1,32 +1,16 @@
-# Current Feature: Auth Phase 2 - Email/Password Credentials Provider
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- `password` field on `User` (already exists in the schema, so no migration expected; verify)
-- `auth.config.ts` has a Credentials provider placeholder (`authorize: () => null`) alongside GitHub
-- `auth.ts` overrides the Credentials provider: Zod-validated input, `bcrypt.compare`, returns `{ id, name, email, image }` only (never the hash)
-- Same generic failure (`null`) for unknown email, wrong password, and GitHub-only users with no `password` (never throws)
-- `POST /api/auth/register` accepts `name`, `email`, `password`, `confirmPassword`; validates with Zod (passwords match, email format), rejects existing users, hashes with bcryptjs, creates the user, returns a success/error JSON response with proper status codes
-- Registration does not sign the user in or issue any tokens
-- Credentials sign-ins go through the phase 1 refresh token flow (the `jwt` callback issues the refresh token; no token logic in `authorize`)
-- GitHub OAuth still works
-- `npm run build` and `npm run lint` pass
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/auth-phase-2-spec.md`
-- Verify the latest Auth.js Credentials provider conventions with Context7 before writing code
-- bcryptjs is already installed. The seed uses 12 rounds, so use the same
-- Zod is not installed yet. Coding standards require Zod validation, so add it
-- Split pattern: placeholder in `auth.config.ts` (edge-safe, no bcrypt/Prisma), real `authorize` in `auth.ts`
-- Credentials provider requires `session: { strategy: 'jwt' }`, which phase 1 already sets
-- Future password change/reset must call `revokeAllUserTokens(userId)`
-- Keep auth commits on local `main`; don't push until asked
-- Deferred fixes tracked in `context/fixes/auth-refresh-token-followups.md` (after phase 3)
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -44,3 +28,4 @@ In Progress
 - Add Pro Badge to Sidebar — subtle outline ShadCN `Badge` reading "PRO" on File and Image types (sidebar border, muted text, uppercase, wider tracking), hidden in icon-collapsed mode; Pro types still from `PRO_ITEM_TYPES` (Completed)
 - Code Scan Quick Wins — `getPinnedItems` takes a limit (`PINNED_ITEMS_LIMIT = 6`), sidebar favorite collections capped (`FAVORITE_COLLECTIONS_LIMIT = 10`), `src/app/dashboard/error.tsx` error boundary with `retry()`, formatting fix and `next.config.ts` placeholder removed; larger scan findings deferred (Completed)
 - Auth Phase 1 — NextAuth v5 (pinned `5.0.0-beta.32`, no stable v5 on npm) + `@auth/prisma-adapter`, split config (`auth.config.ts` GitHub only, `auth.ts` Prisma adapter + JWT 7-day sessions), `src/proxy.ts` protects `/dashboard/*` using full `@/auth` (Node runtime), app-level rotating refresh tokens (`RefreshToken` model via `add_refresh_tokens` migration, 15-min access window, SHA-256-hashed single-use tokens, 7-day idle / 30-day absolute family, 30 s grace with AES-GCM-encrypted successor, reuse revokes family, sign-out revokes family) in `src/lib/auth/`; deferred: widen proxy matcher before non-dashboard pages call `auth()`, clear `replacedByCiphertext` after grace (Completed)
+- Auth Phase 2 — Credentials provider (edge-safe placeholder in `auth.config.ts`, real `authorize` in `auth.ts` via `src/lib/auth/credentials.ts`), Zod schemas in `src/lib/validations/auth.ts` (trimmed/lowercased email, 8–72 char password, passwords match), bcrypt helpers with dummy-hash timing protection (`src/lib/auth/password.ts`), `POST /api/auth/register` (201/400/409/500, P2002 race handled, no auto sign-in), credentials sign-ins reuse phase 1 refresh tokens, Zod added; deferred findings tracked in `context/fixes/auth-refresh-token-followups.md` (Completed)
