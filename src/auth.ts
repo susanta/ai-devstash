@@ -1,9 +1,11 @@
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import type { JWT } from "next-auth/jwt";
+import Credentials from "next-auth/providers/credentials";
 
-import authConfig from "@/auth.config";
+import authConfig, { CREDENTIALS_FIELDS } from "@/auth.config";
 import { ACCESS_TOKEN_TTL_MS, SESSION_MAX_AGE_S } from "@/lib/auth/constants";
+import { authorizeCredentials } from "@/lib/auth/credentials";
 import {
   issueRefreshToken,
   revokeFamilyByToken,
@@ -34,8 +36,16 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
   }
 }
 
+// Replace the edge-safe Credentials placeholder with the real bcrypt check.
+const providers = authConfig.providers.map((provider) =>
+  typeof provider !== "function" && provider.type === "credentials"
+    ? Credentials({ credentials: CREDENTIALS_FIELDS, authorize: authorizeCredentials })
+    : provider,
+);
+
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
+  providers,
   adapter: PrismaAdapter(prisma),
   session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_S },
   callbacks: {

@@ -1,16 +1,32 @@
-# Current Feature
+# Current Feature: Auth Phase 2 - Email/Password Credentials Provider
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `password` field on `User` (already exists in the schema, so no migration expected; verify)
+- `auth.config.ts` has a Credentials provider placeholder (`authorize: () => null`) alongside GitHub
+- `auth.ts` overrides the Credentials provider: Zod-validated input, `bcrypt.compare`, returns `{ id, name, email, image }` only (never the hash)
+- Same generic failure (`null`) for unknown email, wrong password, and GitHub-only users with no `password` (never throws)
+- `POST /api/auth/register` accepts `name`, `email`, `password`, `confirmPassword`; validates with Zod (passwords match, email format), rejects existing users, hashes with bcryptjs, creates the user, returns a success/error JSON response with proper status codes
+- Registration does not sign the user in or issue any tokens
+- Credentials sign-ins go through the phase 1 refresh token flow (the `jwt` callback issues the refresh token; no token logic in `authorize`)
+- GitHub OAuth still works
+- `npm run build` and `npm run lint` pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/auth-phase-2-spec.md`
+- Verify the latest Auth.js Credentials provider conventions with Context7 before writing code
+- bcryptjs is already installed. The seed uses 12 rounds, so use the same
+- Zod is not installed yet. Coding standards require Zod validation, so add it
+- Split pattern: placeholder in `auth.config.ts` (edge-safe, no bcrypt/Prisma), real `authorize` in `auth.ts`
+- Credentials provider requires `session: { strategy: 'jwt' }`, which phase 1 already sets
+- Future password change/reset must call `revokeAllUserTokens(userId)`
+- Keep auth commits on local `main`; don't push until asked
+- Deferred fixes tracked in `context/fixes/auth-refresh-token-followups.md` (after phase 3)
 
 ## History
 
