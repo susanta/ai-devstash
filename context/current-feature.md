@@ -1,23 +1,16 @@
-# Current Feature: Fix - Auth Proxy Matcher
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- **#1 Proxy matcher (UI glitch: unexpected sign-outs):** proxy runs on all app routes except `api`, `_next/static`, `_next/image`, `favicon.ico` and static files, so token rotation always happens where the cookie can be written. Protected path prefixes (`/dashboard`, `/profile`, `/items`, `/collections`) defined as a constant and redirect to `/sign-in` (with `SessionExpired` on `RefreshTokenError`). Public routes (`/`, `/sign-in`, `/register`) pass through, and signed-in users are still bounced from `/sign-in` and `/register`
-- Status table in `context/fixes/auth-refresh-token-followups.md` updated for item 1
-- `npm run build` and `npm run lint` pass
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/fixes/auth-refresh-token-followups.md` (item 1 only)
-- Scope: the user chose to do only the proxy matcher now. #4 rate limiting (security, before launch) is deferred. Also left for later, as non-critical: #2 ciphertext cleanup (hygiene; it can't be used after the grace window), #3 case-insensitive emails (no mixed-case users today), #5 72-byte password limit (nit), #6 precomputed dummy hash (nit). Items 3, 4, 11 and 12 in the table stay accepted
-- #1: the matcher today is `/dashboard/:path*`, `/profile/:path*`, `/sign-in`, `/register`, so any new page outside it that calls `auth()` can cause reuse-detection sign-outs about 30 s after a rotation. With a catch-all, the proxy (and possible rotation) also runs on `/`
-- Verify Next.js 16 proxy matcher syntax with Context7 before writing code
-- Keep commits on local `main`; don't push until asked
-- Use the Neon `development` branch for DB checks
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -37,3 +30,4 @@ In Progress
 - Auth Phase 1 — NextAuth v5 (pinned `5.0.0-beta.32`, no stable v5 on npm) + `@auth/prisma-adapter`, split config (`auth.config.ts` GitHub only, `auth.ts` Prisma adapter + JWT 7-day sessions), `src/proxy.ts` protects `/dashboard/*` using full `@/auth` (Node runtime), app-level rotating refresh tokens (`RefreshToken` model via `add_refresh_tokens` migration, 15-min access window, SHA-256-hashed single-use tokens, 7-day idle / 30-day absolute family, 30 s grace with AES-GCM-encrypted successor, reuse revokes family, sign-out revokes family) in `src/lib/auth/`; deferred: widen proxy matcher before non-dashboard pages call `auth()`, clear `replacedByCiphertext` after grace (Completed)
 - Auth Phase 2 — Credentials provider (edge-safe placeholder in `auth.config.ts`, real `authorize` in `auth.ts` via `src/lib/auth/credentials.ts`), Zod schemas in `src/lib/validations/auth.ts` (trimmed/lowercased email, 8–72 char password, passwords match), bcrypt helpers with dummy-hash timing protection (`src/lib/auth/password.ts`), `POST /api/auth/register` (201/400/409/500, P2002 race handled, no auto sign-in), credentials sign-ins reuse phase 1 refresh tokens, Zod added; deferred findings tracked in `context/fixes/auth-refresh-token-followups.md` (Completed)
 - Auth Phase 3 — custom `/sign-in` (credentials server action, GitHub button, inline + generic errors, `SessionExpired`/`OAuthAccountNotLinked` messages, safe `callbackUrl`) and `/register` (client Zod validation, posts to `/api/auth/register`, success toast + redirect to `/sign-in`); `pages.signIn`/`pages.error` → `/sign-in`; proxy redirects (callbackUrl, SessionExpired, signed-in users bounced from auth pages) with matcher `/dashboard`, `/profile`, `/sign-in`, `/register`; sidebar user area from the session with reusable `UserAvatar` (image or initials) and dropdown (Profile, Sign out via server action that revokes the token family); minimal protected `/profile` sharing new `AppShell`; shadcn dropdown-menu, label, sonner added; dashboard data still uses the demo user (separate feature) (Completed)
+- Fix: Auth Proxy Matcher — catch-all proxy matcher (skips `api`, `_next` internals, static files; prefetches included) so token rotation from any `auth()` call can write the cookie; `PROTECTED_PATH_PREFIXES` (`/dashboard`, `/profile`, `/items`, `/collections`) + `isProtectedPath()` in `src/lib/auth/routes.ts`, other routes public; verified rotation on `/` survives the grace window. Rate limiting and minor follow-ups (#2, #7, #9, #10) still deferred in `context/fixes/auth-refresh-token-followups.md` (Completed)
