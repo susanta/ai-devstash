@@ -1,35 +1,16 @@
-# Current Feature: Auth Phase 1 - NextAuth + GitHub Provider + Refresh Tokens
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- NextAuth v5 (`next-auth@5`, not beta) and `@auth/prisma-adapter` installed
-- Split config: edge-safe `src/auth.config.ts` (providers only) and full `src/auth.ts` (Prisma adapter, `session: { strategy: 'jwt' }`, `maxAge` 7 days)
-- GitHub OAuth provider working with NextAuth's default sign-in page
-- `src/app/api/auth/[...nextauth]/route.ts` exports handlers from `auth.ts`
-- `src/proxy.ts` (`export const proxy = auth(...)`) protects `/dashboard/*` and redirects unauthenticated users to sign-in
-- `src/types/next-auth.d.ts` extends `Session` (`user.id`, `error`) and `JWT` (`id`, `accessTokenExpires`, `refreshToken`, `error`)
-- `RefreshToken` model added through the `add_refresh_tokens` migration, with `refreshTokens` relation on `User`
-- 15-minute access window in the JWT, and a rotating single-use refresh token (hash stored in the DB, 7 days idle, 30 days absolute per family)
-- Reuse detection with a 30 s grace window (racing requests get the same successor); reuse outside the window revokes the whole family
-- Sign-out revokes the token family via `events.signOut`
-- Proxy redirects to sign-in when `session.error === 'RefreshTokenError'`
-- `npm run build` passes
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/auth-phase-1-spec.md`
-- Verify the latest Auth.js and Next.js 16 conventions with Context7 before writing code
-- The Next.js 16 proxy always runs on Node.js, so `proxy.ts` imports `auth` from `@/auth` (the full config). Refresh must happen there or in route handlers/server actions, because server components can't write cookies
-- `auth.config.ts` stays free of Prisma and Node crypto. All refresh logic lives in `auth.ts` callbacks and `src/lib/auth/` (`constants.ts`, `tokens.ts`, `refresh-tokens.ts`)
-- Never expose `refreshToken` through the `session` callback
-- Successor encryption uses AES-256-GCM with a key derived from `AUTH_SECRET` via HKDF. No new env vars (`AUTH_SECRET`, `AUTH_GITHUB_ID`, `AUTH_GITHUB_SECRET`)
-- GitHub OAuth Apps don't issue provider refresh tokens. This strategy refreshes the app's own session, not GitHub's token
-- Don't set custom `pages.signIn` yet (that comes in phase 3)
-- Schema changes go through `npx prisma migrate dev` only. Use the Neon `development` branch for verification
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -46,3 +27,4 @@ In Progress
 - Stats & Sidebar — sidebar item types with per-type counts and collections (favorites with stars, recents with most-used-type colored dots) now read from Neon via Prisma (`getSidebarItemTypes`, `getSidebarCollections`), "View all collections" link, Suspense skeletons, mock collection helpers removed; stats already on DB (Completed)
 - Add Pro Badge to Sidebar — subtle outline ShadCN `Badge` reading "PRO" on File and Image types (sidebar border, muted text, uppercase, wider tracking), hidden in icon-collapsed mode; Pro types still from `PRO_ITEM_TYPES` (Completed)
 - Code Scan Quick Wins — `getPinnedItems` takes a limit (`PINNED_ITEMS_LIMIT = 6`), sidebar favorite collections capped (`FAVORITE_COLLECTIONS_LIMIT = 10`), `src/app/dashboard/error.tsx` error boundary with `retry()`, formatting fix and `next.config.ts` placeholder removed; larger scan findings deferred (Completed)
+- Auth Phase 1 — NextAuth v5 (pinned `5.0.0-beta.32`, no stable v5 on npm) + `@auth/prisma-adapter`, split config (`auth.config.ts` GitHub only, `auth.ts` Prisma adapter + JWT 7-day sessions), `src/proxy.ts` protects `/dashboard/*` using full `@/auth` (Node runtime), app-level rotating refresh tokens (`RefreshToken` model via `add_refresh_tokens` migration, 15-min access window, SHA-256-hashed single-use tokens, 7-day idle / 30-day absolute family, 30 s grace with AES-GCM-encrypted successor, reuse revokes family, sign-out revokes family) in `src/lib/auth/`; deferred: widen proxy matcher before non-dashboard pages call `auth()`, clear `replacedByCiphertext` after grace (Completed)
