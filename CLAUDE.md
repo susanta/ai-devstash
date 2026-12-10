@@ -19,3 +19,17 @@ Read the following to get the full context of the projects:
 - `npm run lint` — ESLint (flat config in `eslint.config.mjs`, Next core-web-vitals + TypeScript rules)
 
 There is no test framework set up yet.
+
+## Neon Database (MCP)
+
+When using the Neon MCP tools, always use these defaults unless I say otherwise:
+
+- **Project:** `ai-devstash` (project_id: `square-silence-75214725`)
+- **Branch:** `development` (branch_id: `br-purple-morning-bi9o5ikc`)
+
+Rules:
+
+- Always pass `project_id` and `branch_id` explicitly on every Neon MCP call. Never leave out `branch_id`, because then the tool uses the default branch, which is **production**.
+- **Never** read from, write to, or change the `production` branch (`br-fancy-rain-bir21jxb`) unless I name production in my request.
+- Even when I do name production, confirm with me before running any write, schema change or destructive operation there.
+- Schema changes still go through `npx prisma migrate dev`, not direct SQL through the MCP.
