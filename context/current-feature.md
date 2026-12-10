@@ -1,16 +1,23 @@
-# Current Feature
+# Current Feature: Fix - Auth Proxy Matcher
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- **#1 Proxy matcher (UI glitch: unexpected sign-outs):** proxy runs on all app routes except `api`, `_next/static`, `_next/image`, `favicon.ico` and static files, so token rotation always happens where the cookie can be written. Protected path prefixes (`/dashboard`, `/profile`, `/items`, `/collections`) defined as a constant and redirect to `/sign-in` (with `SessionExpired` on `RefreshTokenError`). Public routes (`/`, `/sign-in`, `/register`) pass through, and signed-in users are still bounced from `/sign-in` and `/register`
+- Status table in `context/fixes/auth-refresh-token-followups.md` updated for item 1
+- `npm run build` and `npm run lint` pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/fixes/auth-refresh-token-followups.md` (item 1 only)
+- Scope: the user chose to do only the proxy matcher now. #4 rate limiting (security, before launch) is deferred. Also left for later, as non-critical: #2 ciphertext cleanup (hygiene; it can't be used after the grace window), #3 case-insensitive emails (no mixed-case users today), #5 72-byte password limit (nit), #6 precomputed dummy hash (nit). Items 3, 4, 11 and 12 in the table stay accepted
+- #1: the matcher today is `/dashboard/:path*`, `/profile/:path*`, `/sign-in`, `/register`, so any new page outside it that calls `auth()` can cause reuse-detection sign-outs about 30 s after a rotation. With a catch-all, the proxy (and possible rotation) also runs on `/`
+- Verify Next.js 16 proxy matcher syntax with Context7 before writing code
+- Keep commits on local `main`; don't push until asked
+- Use the Neon `development` branch for DB checks
 
 ## History
 

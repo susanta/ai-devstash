@@ -8,14 +8,14 @@ Follow-up fixes that were found in the Auth Phase 1 and Phase 2 reviews and defe
 
 | # | Finding | Status |
 | --- | --- | --- |
-| 1 | Proxy matcher only covers `/dashboard/*` | Not fixed |
+| 1 | Proxy matcher only covers `/dashboard/*` | Fixed: catch-all matcher, `PROTECTED_PATH_PREFIXES` in `src/lib/auth/routes.ts` |
 | 2 | `replacedByCiphertext` kept after the grace window | Not fixed |
 | 3 | Expired rows deleted, so very old reused tokens don't revoke the family | Accepted (no fix) |
 | 4 | Lost `Set-Cookie` after a rotation can trigger reuse detection | Accepted (no fix) |
 | 5 | Dashboard and sidebar use the demo user (`getCurrentUser()`) | Covered by Auth Phase 3 (sidebar) |
 | 6 | Goal said `next-auth@5` "not beta", but no stable v5 exists | Fixed: pinned `5.0.0-beta.32` |
 | 7 | (Phase 2) Email lookups are case-sensitive against GitHub-stored emails | Not fixed |
-| 8 | (Phase 2) No rate limiting on sign-in or register | Not fixed (before launch) |
+| 8 | (Phase 2) No rate limiting on sign-in or register | Not fixed (deferred by user; do before launch) |
 | 9 | (Phase 2) Password max is 72 characters, but bcrypt's limit is 72 bytes | Not fixed (nit) |
 | 10 | (Phase 2) First unknown-email login per server start is slower (dummy hash created lazily) | Not fixed (nit) |
 | 11 | (Phase 2) Register 409 reveals that an email is registered | Accepted (spec requires the check) |
