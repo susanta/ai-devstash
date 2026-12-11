@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
+import { sendVerificationEmail } from "@/lib/auth/email-verification";
 import { hashPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validations/auth";
@@ -10,6 +11,7 @@ interface RegisteredUser {
   id: string;
   name: string | null;
   email: string;
+  verificationEmailSent: boolean;
 }
 
 type RegisterResponse =
@@ -24,6 +26,16 @@ function errorResponse(
   fieldErrors?: Record<string, string[] | undefined>,
 ) {
   return NextResponse.json<RegisterResponse>({ success: false, error, fieldErrors }, { status });
+}
+
+// The account exists either way; if the email fails the user can resend it from sign-in.
+async function trySendVerificationEmail(email: string, name: string | null): Promise<boolean> {
+  try {
+    return await sendVerificationEmail(email, name);
+  } catch (error) {
+    console.error("Could not create verification email", error);
+    return false;
+  }
 }
 
 export async function POST(request: Request) {
@@ -50,7 +62,12 @@ export async function POST(request: Request) {
       select: { id: true, name: true, email: true },
     });
 
-    return NextResponse.json<RegisterResponse>({ success: true, data: user }, { status: 201 });
+    const verificationEmailSent = await trySendVerificationEmail(user.email, user.name);
+
+    return NextResponse.json<RegisterResponse>(
+      { success: true, data: { ...user, verificationEmailSent } },
+      { status: 201 },
+    );
   } catch (error) {
     // Two concurrent registrations for the same email: the unique constraint wins.
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {

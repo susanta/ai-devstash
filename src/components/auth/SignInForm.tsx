@@ -5,6 +5,7 @@ import { useActionState } from "react";
 import { signInWithCredentials, type SignInState } from "@/actions/auth";
 import { FormAlert } from "@/components/auth/FormAlert";
 import { FormField } from "@/components/auth/FormField";
+import { ResendVerificationForm } from "@/components/auth/ResendVerificationForm";
 import { Button } from "@/components/ui/button";
 
 interface SignInFormProps {
@@ -17,31 +18,34 @@ export function SignInForm({ callbackUrl }: SignInFormProps) {
   const [state, formAction, isPending] = useActionState(signInWithCredentials, INITIAL_STATE);
 
   return (
-    <form action={formAction} className="grid gap-4" noValidate>
-      {/* Autofill extensions add attributes (e.g. wfd-id) to inputs before hydration. */}
-      <input type="hidden" name="callbackUrl" value={callbackUrl} suppressHydrationWarning />
-      <FormAlert message={state.error} />
-      <FormField
-        name="email"
-        label="Email"
-        type="email"
-        autoComplete="email"
-        placeholder="you@example.com"
-        defaultValue={state.email}
-        errors={state.fieldErrors?.email}
-        required
-      />
-      <FormField
-        name="password"
-        label="Password"
-        type="password"
-        autoComplete="current-password"
-        errors={state.fieldErrors?.password}
-        required
-      />
-      <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? "Signing in..." : "Sign in"}
-      </Button>
-    </form>
+    <>
+      <form action={formAction} className="grid gap-4" noValidate>
+        {/* Autofill extensions add attributes (e.g. wfd-id) to inputs before hydration. */}
+        <input type="hidden" name="callbackUrl" value={callbackUrl} suppressHydrationWarning />
+        <FormAlert message={state.error} />
+        <FormField
+          name="email"
+          label="Email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          defaultValue={state.email}
+          errors={state.fieldErrors?.email}
+          required
+        />
+        <FormField
+          name="password"
+          label="Password"
+          type="password"
+          autoComplete="current-password"
+          errors={state.fieldErrors?.password}
+          required
+        />
+        <Button type="submit" className="w-full" disabled={isPending}>
+          {isPending ? "Signing in..." : "Sign in"}
+        </Button>
+      </form>
+      {state.needsVerification && state.email && <ResendVerificationForm email={state.email} />}
+    </>
   );
 }

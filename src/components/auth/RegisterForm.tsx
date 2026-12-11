@@ -19,7 +19,27 @@ interface RegisterErrorResponse {
   fieldErrors?: FieldErrors;
 }
 
+interface RegisterSuccessResponse {
+  success: true;
+  data: { email: string; verificationEmailSent: boolean };
+}
+
 const GENERIC_ERROR = "Something went wrong. Please try again.";
+
+function showRegisteredToast(email: string, verificationEmailSent: boolean) {
+  if (verificationEmailSent) {
+    toast.success("Check your email", {
+      description: `We sent a verification link to ${email}. Verify your email, then sign in.`,
+      duration: 8000,
+    });
+    return;
+  }
+  toast.warning("Account created", {
+    description:
+      "We couldn't send the verification email. Sign in to request a new verification link.",
+    duration: 8000,
+  });
+}
 
 export function RegisterForm() {
   const router = useRouter();
@@ -48,9 +68,8 @@ export function RegisterForm() {
       });
 
       if (response.ok) {
-        toast.success("Account created", {
-          description: "You can now sign in with your email and password.",
-        });
+        const { data } = (await response.json()) as RegisterSuccessResponse;
+        showRegisteredToast(data.email, data.verificationEmailSent);
         router.push(SIGN_IN_PATH);
         return;
       }
