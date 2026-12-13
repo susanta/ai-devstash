@@ -1,16 +1,9 @@
+import { escapeHtml } from "@/lib/email/templates/escape-html";
+
 interface VerifyEmailTemplateInput {
   name: string | null;
   verifyUrl: string;
   expiresInHours: number;
-}
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 export function verifyEmailTemplate({ name, verifyUrl, expiresInHours }: VerifyEmailTemplateInput) {

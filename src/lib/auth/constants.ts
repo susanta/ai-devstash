@@ -18,3 +18,9 @@ export const REVOKED_TOKEN_RETENTION_MS = 7 * DAY_MS;
 
 /** Session cookie lifetime in seconds; matches the refresh token idle lifetime. */
 export const SESSION_MAX_AGE_S = REFRESH_TOKEN_TTL_MS / 1000;
+
+/**
+ * Password reset tokens share the VerificationToken table with email verification
+ * tokens; their identifier is this prefix + the email, so the two never mix.
+ */
+export const PASSWORD_RESET_IDENTIFIER_PREFIX = "password-reset:";

@@ -1,6 +1,11 @@
 export const SIGN_IN_PATH = "/sign-in";
 export const REGISTER_PATH = "/register";
 export const DEFAULT_SIGNED_IN_PATH = "/dashboard";
+export const FORGOT_PASSWORD_PATH = "/forgot-password";
+export const RESET_PASSWORD_PATH = "/reset-password";
+
+/** Query param on the sign-in page after a successful password reset (`?reset=success`). */
+export const PASSWORD_RESET_SUCCESS_PARAM = "reset";
 
 /** Pages only for signed-out users; signed-in users are sent to the dashboard. */
 export const AUTH_ROUTES = [SIGN_IN_PATH, REGISTER_PATH];

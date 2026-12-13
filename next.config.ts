@@ -12,6 +12,15 @@ const nextConfig: NextConfig = {
     },
   },
   devIndicators: false,
+  // The reset token is in the URL; never send it to other sites in the Referer header.
+  async headers() {
+    return [
+      {
+        source: '/reset-password',
+        headers: [{ key: 'Referrer-Policy', value: 'no-referrer' }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;

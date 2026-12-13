@@ -1,16 +1,34 @@
-# Current Feature
+# Current Feature: Forgot Password
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- "Forgot password?" link on `/sign-in` (by the password field) goes to a public `/forgot-password` page
+- `/forgot-password`: email form posts to a `requestPasswordReset` server action that always returns the same neutral message ("If an account exists for that email, a reset link is on its way")
+- Reset tokens live in the existing `VerificationToken` model, with `identifier` = `password-reset:<email>`, so they never clash with email verification tokens (`identifier` = plain email). No schema change, no migration
+- Tokens are single-use, 32 random bytes, stored only as a SHA-256 hash (reuse `hashToken`), expire after 1 hour, and a new request replaces the old token
+- Emails are only sent to accounts that have a password (GitHub-only accounts get nothing, same neutral response), with a 60 s cooldown per email
+- New Resend email template `src/lib/email/templates/reset-password.ts`; link is `${APP_URL}/reset-password?token=...` (from `getAppUrl()`, never the Host header)
+- Public `/reset-password` page checks the token server-side without consuming it: valid → new password + confirm form; missing/invalid/expired → message with a link back to `/forgot-password`
+- `resetPassword` server action: Zod-validates the token and new password (same 8–72 char rules + passwords match as register), then in one transaction consumes the token (fails if already used or expired), saves the new bcrypt hash and sets `emailVerified` if it was `null`
+- After a successful reset, revoke all of the user's refresh token families (`revokeAllUserTokens`) so other sessions are signed out, then redirect to `/sign-in` with a "Password updated, sign in with your new password" message
+- `verifyEmailToken` ignores `password-reset:` tokens, and the reset flow ignores email verification tokens, so neither can be used for the other
+- `npm run db:cleanup` also deletes the `password-reset:` tokens of deleted users
+- `npm run build` passes; full flow verified in the browser (request, open link, reset, sign in with new password; old password fails; used/expired link shows the error)
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Put the token logic in `src/lib/auth/password-reset.ts` (mirrors `email-verification.ts`), server actions in `src/actions/auth.ts`, Zod schemas in `src/lib/validations/auth.ts`.
+- The link opens a page instead of an API route that consumes the token on GET: email link scanners that prefetch links would otherwise use up the token. It's only consumed when the form is submitted.
+- Set `Referrer-Policy: no-referrer` on `/reset-password` so the token in the URL isn't leaked to other sites.
+- `/forgot-password` and `/reset-password` are public and not in `AUTH_ROUTES`, so signed-in users who open a reset link aren't bounced to the dashboard.
+- Marking the email verified on reset is safe: getting the link proves they own the address.
+- `EMAIL_VERIFICATION_ENABLED` doesn't affect password reset. Until Resend has a verified domain, reset emails only arrive at the Resend account's own address, so test with that email.
+- Rate limiting beyond the 60 s cooldown is still deferred (`context/fixes/auth-refresh-token-followups.md`).
+- Don't edit `context/project-overview.md`.
 
 ## History
 

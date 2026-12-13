@@ -6,7 +6,12 @@ import { FormAlert } from "@/components/auth/FormAlert";
 import { GitHubSignInButton } from "@/components/auth/GitHubSignInButton";
 import { SignInForm } from "@/components/auth/SignInForm";
 import { Skeleton } from "@/components/ui/skeleton";
-import { REGISTER_PATH, SESSION_EXPIRED_ERROR, getSafeCallbackUrl } from "@/lib/auth/routes";
+import {
+  PASSWORD_RESET_SUCCESS_PARAM,
+  REGISTER_PATH,
+  SESSION_EXPIRED_ERROR,
+  getSafeCallbackUrl,
+} from "@/lib/auth/routes";
 
 const SIGN_IN_ERRORS: Record<string, string> = {
   [SESSION_EXPIRED_ERROR]: "Your session has expired, please sign in again",
@@ -23,12 +28,21 @@ function getSignInErrorMessage(code: unknown): string | undefined {
 }
 
 async function SignInContent({ searchParams }: Pick<PageProps<"/sign-in">, "searchParams">) {
-  const { error, callbackUrl } = await searchParams;
-  const safeCallbackUrl = getSafeCallbackUrl(callbackUrl);
+  const params = await searchParams;
+  const safeCallbackUrl = getSafeCallbackUrl(params.callbackUrl);
+  const passwordWasReset = params[PASSWORD_RESET_SUCCESS_PARAM] === "success";
 
   return (
     <>
-      <FormAlert message={getSignInErrorMessage(error)} />
+      {passwordWasReset && (
+        <p
+          role="status"
+          className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-500"
+        >
+          Password updated. Sign in with your new password.
+        </p>
+      )}
+      <FormAlert message={getSignInErrorMessage(params.error)} />
       <GitHubSignInButton callbackUrl={safeCallbackUrl} />
       <AuthDivider />
       <SignInForm callbackUrl={safeCallbackUrl} />

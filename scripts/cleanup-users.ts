@@ -6,12 +6,13 @@
  *
  * Deleting a user cascades (via the schema's onDelete: Cascade) to their items,
  * collections, item-collection links, custom item types, accounts, sessions and
- * refresh tokens. Verification tokens aren't linked by foreign key, so they are
- * removed by email. Tags left with no items afterwards are removed too.
+ * refresh tokens. Verification and password reset tokens aren't linked by foreign
+ * key, so they are removed by email. Tags left with no items afterwards are removed too.
  *
  * Runs against whatever DATABASE_URL points to — check the host it prints.
  */
 import "dotenv/config";
+import { PASSWORD_RESET_IDENTIFIER_PREFIX } from "../src/lib/auth/constants";
 import { prisma } from "../src/lib/prisma";
 import { DEMO_USER } from "../prisma/seed-data";
 
@@ -76,9 +77,13 @@ async function main() {
 
   const ids = users.map((user) => user.id);
   const emails = users.map((user) => user.email);
+  const tokenIdentifiers = [
+    ...emails,
+    ...emails.map((email) => `${PASSWORD_RESET_IDENTIFIER_PREFIX}${email}`),
+  ];
 
   const [verificationTokens, deletedUsers, orphanTags] = await prisma.$transaction([
-    prisma.verificationToken.deleteMany({ where: { identifier: { in: emails } } }),
+    prisma.verificationToken.deleteMany({ where: { identifier: { in: tokenIdentifiers } } }),
     prisma.user.deleteMany({ where: { id: { in: ids } } }),
     prisma.tag.deleteMany({ where: { items: { none: {} } } }),
   ]);

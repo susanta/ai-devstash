@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { getAppUrl } from "@/lib/app-url";
+import { PASSWORD_RESET_IDENTIFIER_PREFIX } from "@/lib/auth/constants";
 import { hashToken } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/email/resend";
 import { verifyEmailTemplate } from "@/lib/email/templates/verify-email";
@@ -71,7 +72,8 @@ export async function isWithinResendCooldown(email: string): Promise<boolean> {
 export async function verifyEmailToken(token: string): Promise<VerifyEmailStatus> {
   const tokenHash = hashToken(token);
   const record = await prisma.verificationToken.findUnique({ where: { token: tokenHash } });
-  if (!record) return "invalid";
+  // Password reset tokens share this table; they must never verify an email.
+  if (!record || record.identifier.startsWith(PASSWORD_RESET_IDENTIFIER_PREFIX)) return "invalid";
 
   if (record.expires.getTime() <= Date.now()) {
     await prisma.verificationToken.deleteMany({ where: { token: tokenHash } });
