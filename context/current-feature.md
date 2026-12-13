@@ -1,32 +1,16 @@
-# Current Feature: Profile Page
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Update the existing protected `/profile` page (keeps `AppShell` layout, Suspense + skeletons for DB data)
-- User info card: avatar (existing `UserAvatar`: GitHub image, otherwise initials), name, email, and "Member since" date from `User.createdAt`
-- Usage stats for the **signed-in user** (not the demo user): total items, total collections, and a per-type breakdown for all 7 system types (snippets, prompts, commands, notes, files, images, links) with their icons and colors, zero counts included. Reuse `getItemStats`, `getCollectionStats` and `getSidebarItemTypes` where they fit
-- Change password section, only shown when the user has a password (`User.password` not null), so GitHub-only users don't see it
-- Change password form: current password, new password, confirm (Zod, same 8–72 char rules + passwords match as register/reset); a `changePassword` server action checks the current password with bcrypt, saves the new hash, revokes all refresh tokens and signs the user out to `/sign-in` with a "Password updated" message (same as after a reset)
-- Delete account section with a confirmation dialog (shadcn `alert-dialog`): Cancel / Delete account, delete button disabled while pending
-- `deleteAccount` server action: deletes the signed-in user (cascades to items, collections, custom types, accounts, refresh tokens), removes their verification and password reset tokens, then signs out to `/sign-in`
-- The demo user (`demo@devstash.io`) can't be deleted (the dashboard reads its data); the action refuses with an error toast
-- Server actions return `{ success, error }` and show errors via toast; all inputs Zod-validated; every action uses the session user id, never one from the form
-- `npm run build` passes; verified in the browser as an email user (stats, change password, delete) and that the change password section is hidden for a GitHub-only user
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/profile-spec.md`.
-- Data helpers go in `src/lib/db/` (e.g. `getProfileUser(userId)` selecting `name`, `email`, `image`, `createdAt`, and whether a password exists, never the hash itself). Server actions go in a new `src/actions/profile.ts`. Components go in `src/components/profile/`.
-- Changing the password signs the user out everywhere, including the current session: the current refresh token family isn't exposed through `auth()`, and this matches the password reset flow. Other sessions end within the 15-min access window (known gap).
-- "Has a password" decides the change-password section, so a GitHub user who also registered with email/password still sees it.
-- Tags left with no items after deleting an account are not cleaned up here (`db:cleanup` already handles orphan tags).
-- Add shadcn `alert-dialog` (via the shadcn CLI) for the delete confirmation.
-- Dashboard data still uses the demo user; switching it to the session user is a separate feature.
-- Don't edit `context/project-overview.md`.
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -50,3 +34,4 @@ In Progress
 - Email Verification on Register — Resend SDK (`src/lib/email/resend.ts`, `EMAIL_FROM` defaults to `onboarding@resend.dev`), register sends a verification email; single-use SHA-256-hashed tokens in `VerificationToken` (24 h, replaced on resend); `GET /api/auth/verify-email` consumes the token and redirects to the public `/verify-email` page (success / expired / invalid + resend form); unverified email/password sign-in blocked via `EmailNotVerifiedError` (only after a correct password) with a resend button; `resendVerificationEmail` server action (neutral response, 60 s cooldown); links from `APP_URL`, never the Host header; register toast asks to check email; GitHub unaffected. Also added `npm run db:cleanup` (dry run by default, `--confirm` deletes all non-demo users and their content) (Completed)
 - Email Verification Toggle — `EMAIL_VERIFICATION_ENABLED` env flag read by `isEmailVerificationEnabled()` in `src/lib/auth/email-verification.ts` (on unless exactly `false`, trimmed/case-insensitive); when off, register sends no email or token, credentials sign-in skips the `emailVerified` check, resend action is a no-op with its neutral response; `emailVerified` stays `null` (not auto-verified); register API returns `verificationRequired` and the toast says "You can sign in now"; documented in `.env.example`; local `.env` set to `false` until Resend has a verified domain (Completed)
 - Forgot Password — "Forgot password?" link on `/sign-in`, public `/forgot-password` (`requestPasswordReset` server action, neutral response, 60 s cooldown, only accounts with a password; after sending shows a "Check your email" confirmation with a "Try a different email" button) and `/reset-password` (token checked without consuming; `Referrer-Policy: no-referrer`); reset tokens reuse `VerificationToken` with a `password-reset:` identifier prefix (no migration), single-use, SHA-256-hashed, 1 h TTL, replaced per request (`src/lib/auth/password-reset.ts`, template `src/lib/email/templates/reset-password.ts`); `resetPassword` action consumes the token, saves the new bcrypt hash, sets `emailVerified` and revokes all refresh tokens in one transaction, then redirects to sign-in with a success message; email verification and reset tokens can't be used for each other; `db:cleanup` removes reset tokens; shared `escapeHtml` and password Zod rules. Known gaps: other sessions end within the 15-min access window, request timing can hint whether an account exists, cooldown isn't atomic (Completed)
+- Profile Page — `/profile` reads the signed-in user (not the demo user): info card with `UserAvatar`, name, email and "Member since" (`getProfileUser` in `src/lib/db/users.ts`, exposes `hasPassword`, never the hash); usage stats with total items, total collections and a per-type breakdown of the 7 system types (reuses `getItemStats`, `getCollectionStats`, `getSidebarItemTypes`); change password form only for accounts with a password (`changePassword` in `src/actions/profile.ts`: checks current password, saves new hash, revokes all refresh tokens, signs out to sign-in with "Password updated"); danger zone with shadcn `alert-dialog` confirmation (`deleteAccount`: deletes the user with cascaded content and verification/reset tokens, then signs out; demo account refused); `changePasswordSchema` reuses password rules; components in `src/components/profile/`; spec in `context/features/profile-spec.md` (Completed)
