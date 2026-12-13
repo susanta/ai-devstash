@@ -1,44 +1,16 @@
-# Current Feature: Rate Limiting for Auth
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Add `@upstash/ratelimit` + `@upstash/redis`; reusable utility in `src/lib/rate-limit.ts` with one sliding-window limiter per action and a `checkRateLimit(limiter, key)` helper returning `{ success, remaining, reset }`
-- Fail open: if `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` are missing or Upstash errors, allow the request and log the error (local dev works without Upstash)
-- Client IP helper: first entry of `x-forwarded-for` (set by Vercel), then `x-real-ip`, then `"unknown"`; works with a `Request` (API routes, NextAuth `authorize`) and with `headers()` (server actions)
-- Limits (from the spec, mapped to where the code actually runs):
-
-  | Action | Where it runs | Limit | Key |
-  |---|---|---|---|
-  | Sign-in (credentials) | `authorizeCredentials` (covers both the `signInWithCredentials` action and direct POSTs to `/api/auth/callback/credentials`) | 5 / 15 min | IP + email |
-  | Register | `POST /api/auth/register` | 3 / 1 h | IP |
-  | Forgot password | `requestPasswordReset` server action | 3 / 1 h | IP |
-  | Reset password | `resetPassword` server action | 5 / 15 min | IP |
-  | Resend verification | `resendVerificationEmail` server action | 3 / 15 min | IP + email |
-
-- Register API returns `429` with `{ success: false, error: "Too many attempts. Please try again in X minutes." }` and a `Retry-After` header (seconds)
-- Server actions can't send a 429, so they return `{ success: false, error: "Too many attempts. Please try again in X minutes." }` with the same message
-- Sign-in: `authorizeCredentials` throws a new `RateLimitedError` (`CredentialsSignin` subclass, own `code`) before checking the password; `signInWithCredentials` maps it to the "Too many attempts…" message
-- Frontend shows rate limit errors as a toast (sign-in, register, forgot password, reset password, resend verification); other errors keep their current display
-- Add `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to `.env.example` with a comment
-- Mark follow-up #8 (rate limiting) as fixed in `context/fixes/auth-refresh-token-followups.md`
-- `npm run build` passes; verified with real Upstash keys: the 6th sign-in attempt within 15 min is blocked with the message, register returns 429 with `Retry-After`, and the app still works with the Upstash variables removed
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/rate-limiting-spec.md`. The spec lists API routes, but only register is an API route here. Forgot password, reset password and resend verification are server actions, and sign-in goes through a server action into NextAuth's credentials callback. Limits are applied where each one really runs.
-- Limiting sign-in inside `authorizeCredentials` (NextAuth v5 passes the `Request` as its second argument) means an attacker can't skip the limit by posting straight to `/api/auth/callback/credentials`. Check the NextAuth docs to confirm the `authorize` signature.
-- The minutes in the message come from the limiter's `reset` time, rounded up (minimum 1 minute).
-- Every attempt counts, including successful ones, as in the spec (no reset on success).
-- The existing 60 s per-email cooldowns on forgot password and resend verification stay; the new limits sit on top.
-- `x-forwarded-for` can be faked by clients when the app isn't behind a proxy that overwrites it. On Vercel it's set by the platform, so it's fine there.
-- Use Upstash's `prefix` option (e.g. `devstash:ratelimit:<action>`) so keys are easy to find. Check the current `@upstash/ratelimit` docs before writing the utility.
-- You need to create an Upstash Redis database and put the two variables in `.env` (for testing) and `.env.production`.
-- Not in the spec, so not included unless you ask: a limit on change password (the auth audit's Low finding) and on `/api/auth/verify-email`.
-- Don't edit `context/project-overview.md`.
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -63,3 +35,4 @@ In Progress
 - Email Verification Toggle — `EMAIL_VERIFICATION_ENABLED` env flag read by `isEmailVerificationEnabled()` in `src/lib/auth/email-verification.ts` (on unless exactly `false`, trimmed/case-insensitive); when off, register sends no email or token, credentials sign-in skips the `emailVerified` check, resend action is a no-op with its neutral response; `emailVerified` stays `null` (not auto-verified); register API returns `verificationRequired` and the toast says "You can sign in now"; documented in `.env.example`; local `.env` set to `false` until Resend has a verified domain (Completed)
 - Forgot Password — "Forgot password?" link on `/sign-in`, public `/forgot-password` (`requestPasswordReset` server action, neutral response, 60 s cooldown, only accounts with a password; after sending shows a "Check your email" confirmation with a "Try a different email" button) and `/reset-password` (token checked without consuming; `Referrer-Policy: no-referrer`); reset tokens reuse `VerificationToken` with a `password-reset:` identifier prefix (no migration), single-use, SHA-256-hashed, 1 h TTL, replaced per request (`src/lib/auth/password-reset.ts`, template `src/lib/email/templates/reset-password.ts`); `resetPassword` action consumes the token, saves the new bcrypt hash, sets `emailVerified` and revokes all refresh tokens in one transaction, then redirects to sign-in with a success message; email verification and reset tokens can't be used for each other; `db:cleanup` removes reset tokens; shared `escapeHtml` and password Zod rules. Known gaps: other sessions end within the 15-min access window, request timing can hint whether an account exists, cooldown isn't atomic (Completed)
 - Profile Page — `/profile` reads the signed-in user (not the demo user): info card with `UserAvatar`, name, email and "Member since" (`getProfileUser` in `src/lib/db/users.ts`, exposes `hasPassword`, never the hash); usage stats with total items, total collections and a per-type breakdown of the 7 system types (reuses `getItemStats`, `getCollectionStats`, `getSidebarItemTypes`); change password form only for accounts with a password (`changePassword` in `src/actions/profile.ts`: checks current password, saves new hash, revokes all refresh tokens, signs out to sign-in with "Password updated"); danger zone with shadcn `alert-dialog` confirmation (`deleteAccount`: deletes the user with cascaded content and verification/reset tokens, then signs out; demo account refused); `changePasswordSchema` reuses password rules; components in `src/components/profile/`; spec in `context/features/profile-spec.md` (Completed)
+- Rate Limiting for Auth — `@upstash/ratelimit` + `@upstash/redis`, sliding-window limiters in `src/lib/rate-limit.ts` (`checkRateLimit(action, key)`, `getClientIp`, `Retry-After`/message helpers, prefix `devstash:ratelimit:<action>`, fails open when unconfigured, on errors or after a 3 s timeout): sign-in 5/15 min by IP + email inside `authorizeCredentials` (`RateLimitedError`, also covers direct posts to the NextAuth callback), register 3/1 h by IP (`429` + `Retry-After`), forgot password 3/1 h by IP, reset password 5/15 min by IP, resend verification 3/15 min by IP + email; "Too many attempts. Please try again in X minutes." shown as a toast via `useRateLimitToast`; verified sign-in, register, forgot password and resend verification against Upstash. Not tested: reset password form, fail-open path. Open: no IP-only sign-in limit (credential stuffing across emails), no limit on change password (Completed)
