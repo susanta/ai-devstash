@@ -1,16 +1,30 @@
-# Current Feature
+# Current Feature: Email Verification Toggle
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Add a server-only env flag `EMAIL_VERIFICATION_ENABLED` and read it in one place (e.g. `isEmailVerificationEnabled()` in `src/lib/auth/email-verification.ts`)
+- Flag on: current behavior unchanged (register sends the email, unverified credentials sign-in is blocked, resend works)
+- Flag off: register creates the account without sending a verification email or creating a token
+- Flag off: credentials sign-in skips the `emailVerified` check, so `EmailNotVerifiedError` is never thrown
+- Flag off: `resendVerificationEmail` sends nothing and still returns its neutral response
+- Register API tells the client whether verification is required, and the register toast reads "Account created, you can sign in now" when it is off (no "check your email")
+- Add `EMAIL_VERIFICATION_ENABLED` to `.env.example` (if it exists) with a short comment
+- `npm run build` passes; verified in the browser with the flag off (register any email, then sign in) and on (sign-in blocked until verified)
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Why: Resend has no verified domain yet, so it only delivers to the Resend account's own address. Other emails can't verify and can't sign in.
+- Env var over a DB or admin setting: it's simple, set per environment, and needs no migration. Changing it needs a server restart.
+- Defaults to **on** when the variable is unset (the safe default for production). Set `EMAIL_VERIFICATION_ENABLED=false` in local `.env` for now.
+- Parse strictly: only `"false"` (case-insensitive, trimmed) turns it off, so a typo can't disable verification by accident.
+- With the flag off, `emailVerified` stays `null`: accounts are not marked verified. If the flag is turned on later, those users get the "verify your email" prompt at sign-in and can use the existing resend flow. This avoids marking unchecked emails as verified.
+- `/verify-email` page and `GET /api/auth/verify-email` stay as they are. Old links still work either way.
+- GitHub OAuth is unaffected.
+- Don't edit `context/project-overview.md`.
 
 ## History
 

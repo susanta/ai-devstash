@@ -19,6 +19,14 @@ export const VERIFY_EMAIL_PAGE_PATH = "/verify-email";
 export type VerifyEmailStatus = "success" | "expired" | "invalid";
 
 /**
+ * Email verification is on unless EMAIL_VERIFICATION_ENABLED is exactly "false"
+ * (trimmed, any case), so a typo can never turn it off by accident.
+ */
+export function isEmailVerificationEnabled(): boolean {
+  return process.env.EMAIL_VERIFICATION_ENABLED?.trim().toLowerCase() !== "false";
+}
+
+/**
  * Creates a new single-use token for the email (replacing any previous one) and
  * emails the verification link. Only the token's SHA-256 hash is stored.
  */

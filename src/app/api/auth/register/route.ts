@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { Prisma } from "@/generated/prisma/client";
-import { sendVerificationEmail } from "@/lib/auth/email-verification";
+import { isEmailVerificationEnabled, sendVerificationEmail } from "@/lib/auth/email-verification";
 import { hashPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validations/auth";
@@ -11,6 +11,7 @@ interface RegisteredUser {
   id: string;
   name: string | null;
   email: string;
+  verificationRequired: boolean;
   verificationEmailSent: boolean;
 }
 
@@ -62,10 +63,12 @@ export async function POST(request: Request) {
       select: { id: true, name: true, email: true },
     });
 
-    const verificationEmailSent = await trySendVerificationEmail(user.email, user.name);
+    const verificationRequired = isEmailVerificationEnabled();
+    const verificationEmailSent =
+      verificationRequired && (await trySendVerificationEmail(user.email, user.name));
 
     return NextResponse.json<RegisterResponse>(
-      { success: true, data: { ...user, verificationEmailSent } },
+      { success: true, data: { ...user, verificationRequired, verificationEmailSent } },
       { status: 201 },
     );
   } catch (error) {

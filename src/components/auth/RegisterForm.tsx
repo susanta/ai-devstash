@@ -21,12 +21,20 @@ interface RegisterErrorResponse {
 
 interface RegisterSuccessResponse {
   success: true;
-  data: { email: string; verificationEmailSent: boolean };
+  data: { email: string; verificationRequired: boolean; verificationEmailSent: boolean };
 }
 
 const GENERIC_ERROR = "Something went wrong. Please try again.";
 
-function showRegisteredToast(email: string, verificationEmailSent: boolean) {
+function showRegisteredToast({
+  email,
+  verificationRequired,
+  verificationEmailSent,
+}: RegisterSuccessResponse["data"]) {
+  if (!verificationRequired) {
+    toast.success("Account created", { description: "You can sign in now." });
+    return;
+  }
   if (verificationEmailSent) {
     toast.success("Check your email", {
       description: `We sent a verification link to ${email}. Verify your email, then sign in.`,
@@ -69,7 +77,7 @@ export function RegisterForm() {
 
       if (response.ok) {
         const { data } = (await response.json()) as RegisterSuccessResponse;
-        showRegisteredToast(data.email, data.verificationEmailSent);
+        showRegisteredToast(data);
         router.push(SIGN_IN_PATH);
         return;
       }

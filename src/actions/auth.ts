@@ -4,7 +4,11 @@ import { AuthError } from "next-auth";
 import { z } from "zod";
 
 import { signIn, signOut } from "@/auth";
-import { isWithinResendCooldown, sendVerificationEmail } from "@/lib/auth/email-verification";
+import {
+  isEmailVerificationEnabled,
+  isWithinResendCooldown,
+  sendVerificationEmail,
+} from "@/lib/auth/email-verification";
 import { EMAIL_NOT_VERIFIED_CODE } from "@/lib/auth/errors";
 import { SIGN_IN_PATH, getSafeCallbackUrl } from "@/lib/auth/routes";
 import { prisma } from "@/lib/prisma";
@@ -88,6 +92,8 @@ export async function resendVerificationEmail(
   }
 
   const { email } = parsed.data;
+  if (!isEmailVerificationEnabled()) return { success: true, message: RESEND_CONFIRMATION };
+
   try {
     const user = await prisma.user.findUnique({
       where: { email },
