@@ -41,5 +41,13 @@ export const resetPasswordSchema = z
   })
   .refine(passwordsMatch.check, passwordsMatch.options);
 
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, "Current password is required").max(PASSWORD_MAX_LENGTH),
+    password: newPasswordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine(passwordsMatch.check, passwordsMatch.options);
+
 export type SignInInput = z.infer<typeof signInSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;

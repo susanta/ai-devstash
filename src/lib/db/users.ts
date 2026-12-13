@@ -3,7 +3,27 @@ import { cache } from "react";
 import { prisma } from "@/lib/prisma";
 
 // Temporary until NextAuth is set up: the dashboard shows the seeded demo user's data.
-const DEMO_USER_EMAIL = "demo@devstash.io";
+export const DEMO_USER_EMAIL = "demo@devstash.io";
+
+export interface ProfileUser {
+  name: string | null;
+  email: string;
+  image: string | null;
+  createdAt: Date;
+  /** True for email/password accounts; the hash itself never leaves this module. */
+  hasPassword: boolean;
+}
+
+export const getProfileUser = cache(async (userId: string): Promise<ProfileUser | null> => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { name: true, email: true, image: true, createdAt: true, password: true },
+  });
+  if (!user) return null;
+
+  const { password, ...profile } = user;
+  return { ...profile, hasPassword: password !== null };
+});
 
 export const getUserIsPro = cache(async (userId: string) => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { isPro: true } });
