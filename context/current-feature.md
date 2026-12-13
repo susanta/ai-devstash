@@ -1,34 +1,16 @@
-# Current Feature: Forgot Password
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- "Forgot password?" link on `/sign-in` (by the password field) goes to a public `/forgot-password` page
-- `/forgot-password`: email form posts to a `requestPasswordReset` server action that always returns the same neutral message ("If an account exists for that email, a reset link is on its way")
-- Reset tokens live in the existing `VerificationToken` model, with `identifier` = `password-reset:<email>`, so they never clash with email verification tokens (`identifier` = plain email). No schema change, no migration
-- Tokens are single-use, 32 random bytes, stored only as a SHA-256 hash (reuse `hashToken`), expire after 1 hour, and a new request replaces the old token
-- Emails are only sent to accounts that have a password (GitHub-only accounts get nothing, same neutral response), with a 60 s cooldown per email
-- New Resend email template `src/lib/email/templates/reset-password.ts`; link is `${APP_URL}/reset-password?token=...` (from `getAppUrl()`, never the Host header)
-- Public `/reset-password` page checks the token server-side without consuming it: valid → new password + confirm form; missing/invalid/expired → message with a link back to `/forgot-password`
-- `resetPassword` server action: Zod-validates the token and new password (same 8–72 char rules + passwords match as register), then in one transaction consumes the token (fails if already used or expired), saves the new bcrypt hash and sets `emailVerified` if it was `null`
-- After a successful reset, revoke all of the user's refresh token families (`revokeAllUserTokens`) so other sessions are signed out, then redirect to `/sign-in` with a "Password updated, sign in with your new password" message
-- `verifyEmailToken` ignores `password-reset:` tokens, and the reset flow ignores email verification tokens, so neither can be used for the other
-- `npm run db:cleanup` also deletes the `password-reset:` tokens of deleted users
-- `npm run build` passes; full flow verified in the browser (request, open link, reset, sign in with new password; old password fails; used/expired link shows the error)
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Put the token logic in `src/lib/auth/password-reset.ts` (mirrors `email-verification.ts`), server actions in `src/actions/auth.ts`, Zod schemas in `src/lib/validations/auth.ts`.
-- The link opens a page instead of an API route that consumes the token on GET: email link scanners that prefetch links would otherwise use up the token. It's only consumed when the form is submitted.
-- Set `Referrer-Policy: no-referrer` on `/reset-password` so the token in the URL isn't leaked to other sites.
-- `/forgot-password` and `/reset-password` are public and not in `AUTH_ROUTES`, so signed-in users who open a reset link aren't bounced to the dashboard.
-- Marking the email verified on reset is safe: getting the link proves they own the address.
-- `EMAIL_VERIFICATION_ENABLED` doesn't affect password reset. Until Resend has a verified domain, reset emails only arrive at the Resend account's own address, so test with that email.
-- Rate limiting beyond the 60 s cooldown is still deferred (`context/fixes/auth-refresh-token-followups.md`).
-- Don't edit `context/project-overview.md`.
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -51,3 +33,4 @@ In Progress
 - Fix: Auth Proxy Matcher — catch-all proxy matcher (skips `api`, `_next` internals, static files; prefetches included) so token rotation from any `auth()` call can write the cookie; `PROTECTED_PATH_PREFIXES` (`/dashboard`, `/profile`, `/items`, `/collections`) + `isProtectedPath()` in `src/lib/auth/routes.ts`, other routes public; verified rotation on `/` survives the grace window. Rate limiting and minor follow-ups (#2, #7, #9, #10) still deferred in `context/fixes/auth-refresh-token-followups.md` (Completed)
 - Email Verification on Register — Resend SDK (`src/lib/email/resend.ts`, `EMAIL_FROM` defaults to `onboarding@resend.dev`), register sends a verification email; single-use SHA-256-hashed tokens in `VerificationToken` (24 h, replaced on resend); `GET /api/auth/verify-email` consumes the token and redirects to the public `/verify-email` page (success / expired / invalid + resend form); unverified email/password sign-in blocked via `EmailNotVerifiedError` (only after a correct password) with a resend button; `resendVerificationEmail` server action (neutral response, 60 s cooldown); links from `APP_URL`, never the Host header; register toast asks to check email; GitHub unaffected. Also added `npm run db:cleanup` (dry run by default, `--confirm` deletes all non-demo users and their content) (Completed)
 - Email Verification Toggle — `EMAIL_VERIFICATION_ENABLED` env flag read by `isEmailVerificationEnabled()` in `src/lib/auth/email-verification.ts` (on unless exactly `false`, trimmed/case-insensitive); when off, register sends no email or token, credentials sign-in skips the `emailVerified` check, resend action is a no-op with its neutral response; `emailVerified` stays `null` (not auto-verified); register API returns `verificationRequired` and the toast says "You can sign in now"; documented in `.env.example`; local `.env` set to `false` until Resend has a verified domain (Completed)
+- Forgot Password — "Forgot password?" link on `/sign-in`, public `/forgot-password` (`requestPasswordReset` server action, neutral response, 60 s cooldown, only accounts with a password; after sending shows a "Check your email" confirmation with a "Try a different email" button) and `/reset-password` (token checked without consuming; `Referrer-Policy: no-referrer`); reset tokens reuse `VerificationToken` with a `password-reset:` identifier prefix (no migration), single-use, SHA-256-hashed, 1 h TTL, replaced per request (`src/lib/auth/password-reset.ts`, template `src/lib/email/templates/reset-password.ts`); `resetPassword` action consumes the token, saves the new bcrypt hash, sets `emailVerified` and revokes all refresh tokens in one transaction, then redirects to sign-in with a success message; email verification and reset tokens can't be used for each other; `db:cleanup` removes reset tokens; shared `escapeHtml` and password Zod rules. Known gaps: other sessions end within the 15-min access window, request timing can hint whether an account exists, cooldown isn't atomic (Completed)
