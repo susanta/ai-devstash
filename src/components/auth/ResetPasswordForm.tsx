@@ -7,6 +7,7 @@ import { resetPassword, type ResetPasswordState } from "@/actions/auth";
 import { FormAlert } from "@/components/auth/FormAlert";
 import { FormField } from "@/components/auth/FormField";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { getInlineError, useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { FORGOT_PASSWORD_PATH } from "@/lib/auth/routes";
 
 interface ResetPasswordFormProps {
@@ -17,6 +18,7 @@ const INITIAL_STATE: ResetPasswordState = { success: false };
 
 export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   const [state, formAction, isPending] = useActionState(resetPassword, INITIAL_STATE);
+  useRateLimitToast(state);
 
   if (state.linkInvalid) {
     return (
@@ -32,7 +34,7 @@ export function ResetPasswordForm({ token }: ResetPasswordFormProps) {
   return (
     <form action={formAction} className="grid gap-4" noValidate>
       <input type="hidden" name="token" value={token} suppressHydrationWarning />
-      <FormAlert message={state.error ?? state.fieldErrors?.token?.[0]} />
+      <FormAlert message={getInlineError(state) ?? state.fieldErrors?.token?.[0]} />
       <FormField
         name="password"
         label="New password"

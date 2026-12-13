@@ -6,6 +6,7 @@ import { resendVerificationEmail, type ResendVerificationState } from "@/actions
 import { FormAlert } from "@/components/auth/FormAlert";
 import { FormField } from "@/components/auth/FormField";
 import { Button } from "@/components/ui/button";
+import { getInlineError, useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 
 interface ResendVerificationFormProps {
   /** When set, the email is sent as a hidden field instead of asking for it. */
@@ -16,6 +17,7 @@ const INITIAL_STATE: ResendVerificationState = { success: false };
 
 export function ResendVerificationForm({ email }: ResendVerificationFormProps) {
   const [state, formAction, isPending] = useActionState(resendVerificationEmail, INITIAL_STATE);
+  useRateLimitToast(state);
 
   return (
     <form action={formAction} className="grid gap-3" noValidate>
@@ -31,7 +33,7 @@ export function ResendVerificationForm({ email }: ResendVerificationFormProps) {
           required
         />
       )}
-      <FormAlert message={state.error} />
+      <FormAlert message={getInlineError(state)} />
       {state.message && (
         <p role="status" className="text-sm text-muted-foreground">
           {state.message}

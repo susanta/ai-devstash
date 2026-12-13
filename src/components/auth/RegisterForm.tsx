@@ -83,6 +83,10 @@ export function RegisterForm() {
       }
 
       const body = (await response.json()) as RegisterErrorResponse;
+      if (response.status === 429) {
+        toast.error(body.error);
+        return;
+      }
       setFieldErrors(body.fieldErrors ?? {});
       setError(body.error);
     } catch {

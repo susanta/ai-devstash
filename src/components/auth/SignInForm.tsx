@@ -8,6 +8,7 @@ import { FormAlert } from "@/components/auth/FormAlert";
 import { FormField } from "@/components/auth/FormField";
 import { ResendVerificationForm } from "@/components/auth/ResendVerificationForm";
 import { Button } from "@/components/ui/button";
+import { getInlineError, useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 import { FORGOT_PASSWORD_PATH } from "@/lib/auth/routes";
 
 interface SignInFormProps {
@@ -18,13 +19,14 @@ const INITIAL_STATE: SignInState = { success: false };
 
 export function SignInForm({ callbackUrl }: SignInFormProps) {
   const [state, formAction, isPending] = useActionState(signInWithCredentials, INITIAL_STATE);
+  useRateLimitToast(state);
 
   return (
     <>
       <form action={formAction} className="grid gap-4" noValidate>
         {/* Autofill extensions add attributes (e.g. wfd-id) to inputs before hydration. */}
         <input type="hidden" name="callbackUrl" value={callbackUrl} suppressHydrationWarning />
-        <FormAlert message={state.error} />
+        <FormAlert message={getInlineError(state)} />
         <FormField
           name="email"
           label="Email"

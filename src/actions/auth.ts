@@ -1,16 +1,18 @@
 "use server";
 
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { z } from "zod";
 
 import { signIn, signOut } from "@/auth";
+import { getSignInRateLimitKey } from "@/lib/auth/credentials";
 import {
   isEmailVerificationEnabled,
   isWithinResendCooldown,
   sendVerificationEmail,
 } from "@/lib/auth/email-verification";
-import { EMAIL_NOT_VERIFIED_CODE } from "@/lib/auth/errors";
+import { EMAIL_NOT_VERIFIED_CODE, RATE_LIMITED_CODE } from "@/lib/auth/errors";
 import {
   type ResetPasswordResult,
   isWithinPasswordResetCooldown,
@@ -19,6 +21,14 @@ import {
 } from "@/lib/auth/password-reset";
 import { PASSWORD_RESET_SUCCESS_PARAM, SIGN_IN_PATH, getSafeCallbackUrl } from "@/lib/auth/routes";
 import { prisma } from "@/lib/prisma";
+import {
+  type RateLimitAction,
+  type RateLimitResult,
+  checkRateLimit,
+  getClientIp,
+  getRateLimitMessage,
+  getRateLimitReset,
+} from "@/lib/rate-limit";
 import { emailOnlySchema, resetPasswordSchema, signInSchema } from "@/lib/validations/auth";
 
 export interface SignInState {
@@ -27,12 +37,15 @@ export interface SignInState {
   fieldErrors?: { email?: string[]; password?: string[] };
   email?: string;
   needsVerification?: boolean;
+  /** True when the error is a rate limit; the form shows it as a toast. */
+  rateLimited?: boolean;
 }
 
 export interface ResendVerificationState {
   success: boolean;
   message?: string;
   error?: string;
+  rateLimited?: boolean;
 }
 
 export type PasswordResetRequestState = ResendVerificationState;
@@ -43,6 +56,7 @@ export interface ResetPasswordState {
   fieldErrors?: { token?: string[]; password?: string[]; confirmPassword?: string[] };
   /** True when the link itself is expired or used, so the form should offer a new one. */
   linkInvalid?: boolean;
+  rateLimited?: boolean;
 }
 
 const INVALID_CREDENTIALS_ERROR = "Invalid email or password";
@@ -59,14 +73,32 @@ const RESET_LINK_ERRORS: Record<Exclude<ResetPasswordResult, "success">, string>
   invalid: "This reset link is invalid or has already been used. Request a new one.",
 };
 
-function toSignInErrorState(error: AuthError, email: string | undefined): SignInState {
+async function toSignInErrorState(error: AuthError, email: string): Promise<SignInState> {
   if (error.type !== "CredentialsSignin") {
     return { success: false, error: GENERIC_SIGN_IN_ERROR, email };
   }
-  if ("code" in error && error.code === EMAIL_NOT_VERIFIED_CODE) {
+  const code = "code" in error ? error.code : undefined;
+  if (code === EMAIL_NOT_VERIFIED_CODE) {
     return { success: false, error: EMAIL_NOT_VERIFIED_ERROR, email, needsVerification: true };
   }
+  if (code === RATE_LIMITED_CODE) {
+    const reset = await getRateLimitReset("signIn", getSignInRateLimitKey(await headers(), email));
+    return { success: false, error: getRateLimitMessage(reset), email, rateLimited: true };
+  }
   return { success: false, error: INVALID_CREDENTIALS_ERROR, email };
+}
+
+/** Counts one attempt for this client's IP (plus `suffix`, e.g. an email). */
+async function checkActionRateLimit(
+  action: RateLimitAction,
+  suffix?: string,
+): Promise<RateLimitResult> {
+  const ip = getClientIp(await headers());
+  return checkRateLimit(action, suffix ? `${ip}:${suffix}` : ip);
+}
+
+function rateLimitedState(reset: number) {
+  return { success: false, error: getRateLimitMessage(reset), rateLimited: true } as const;
 }
 
 export async function signInWithCredentials(
@@ -92,7 +124,7 @@ export async function signInWithCredentials(
     });
     return { success: true };
   } catch (error) {
-    if (error instanceof AuthError) return toSignInErrorState(error, typedEmail);
+    if (error instanceof AuthError) return toSignInErrorState(error, parsed.data.email);
     // signIn throws a redirect on success; let Next.js handle it.
     throw error;
   }
@@ -116,6 +148,9 @@ export async function resendVerificationEmail(
   }
 
   const { email } = parsed.data;
+  const limit = await checkActionRateLimit("resendVerification", email);
+  if (!limit.success) return rateLimitedState(limit.reset);
+
   if (!isEmailVerificationEnabled()) return { success: true, message: RESEND_CONFIRMATION };
 
   try {
@@ -143,6 +178,9 @@ export async function requestPasswordReset(
   _prevState: PasswordResetRequestState,
   formData: FormData,
 ): Promise<PasswordResetRequestState> {
+  const limit = await checkActionRateLimit("forgotPassword");
+  if (!limit.success) return rateLimitedState(limit.reset);
+
   const parsed = emailOnlySchema.safeParse({ email: formData.get("email") });
   if (!parsed.success) {
     return { success: false, error: "Enter a valid email address" };
@@ -170,6 +208,9 @@ export async function resetPassword(
   _prevState: ResetPasswordState,
   formData: FormData,
 ): Promise<ResetPasswordState> {
+  const limit = await checkActionRateLimit("resetPassword");
+  if (!limit.success) return rateLimitedState(limit.reset);
+
   const parsed = resetPasswordSchema.safeParse({
     token: formData.get("token"),
     password: formData.get("password"),

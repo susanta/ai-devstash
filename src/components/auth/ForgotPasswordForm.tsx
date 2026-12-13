@@ -7,6 +7,7 @@ import { requestPasswordReset, type PasswordResetRequestState } from "@/actions/
 import { FormAlert } from "@/components/auth/FormAlert";
 import { FormField } from "@/components/auth/FormField";
 import { Button } from "@/components/ui/button";
+import { getInlineError, useRateLimitToast } from "@/hooks/use-rate-limit-toast";
 
 const INITIAL_STATE: PasswordResetRequestState = { success: false };
 
@@ -41,6 +42,7 @@ interface ResetRequestFormProps {
 
 function ResetRequestForm({ onTryDifferentEmail }: ResetRequestFormProps) {
   const [state, formAction, isPending] = useActionState(requestPasswordReset, INITIAL_STATE);
+  useRateLimitToast(state);
 
   if (state.success) {
     return <ResetRequestSent message={state.message} onTryDifferentEmail={onTryDifferentEmail} />;
@@ -56,7 +58,7 @@ function ResetRequestForm({ onTryDifferentEmail }: ResetRequestFormProps) {
         placeholder="you@example.com"
         required
       />
-      <FormAlert message={state.error} />
+      <FormAlert message={getInlineError(state)} />
       <Button type="submit" className="w-full" disabled={isPending}>
         {isPending ? "Sending..." : "Send reset link"}
       </Button>

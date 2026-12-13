@@ -15,7 +15,7 @@ Follow-up fixes that were found in the Auth Phase 1 and Phase 2 reviews and defe
 | 5 | Dashboard and sidebar use the demo user (`getCurrentUser()`) | Covered by Auth Phase 3 (sidebar) |
 | 6 | Goal said `next-auth@5` "not beta", but no stable v5 exists | Fixed: pinned `5.0.0-beta.32` |
 | 7 | (Phase 2) Email lookups are case-sensitive against GitHub-stored emails | Not fixed |
-| 8 | (Phase 2) No rate limiting on sign-in or register | Not fixed (deferred by user; do before launch) |
+| 8 | (Phase 2) No rate limiting on sign-in or register | Fixed: Upstash sliding-window limits on sign-in, register, forgot/reset password and resend verification (`src/lib/rate-limit.ts`); change password still has none |
 | 9 | (Phase 2) Password max is 72 characters, but bcrypt's limit is 72 bytes | Not fixed (nit) |
 | 10 | (Phase 2) First unknown-email login per server start is slower (dummy hash created lazily) | Not fixed (nit) |
 | 11 | (Phase 2) Register 409 reveals that an email is registered | Accepted (spec requires the check) |

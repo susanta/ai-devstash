@@ -5,6 +5,12 @@ import { Prisma } from "@/generated/prisma/client";
 import { isEmailVerificationEnabled, sendVerificationEmail } from "@/lib/auth/email-verification";
 import { hashPassword } from "@/lib/auth/password";
 import { prisma } from "@/lib/prisma";
+import {
+  checkRateLimit,
+  getClientIp,
+  getRateLimitMessage,
+  getRetryAfterSeconds,
+} from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validations/auth";
 
 interface RegisteredUser {
@@ -40,6 +46,14 @@ async function trySendVerificationEmail(email: string, name: string | null): Pro
 }
 
 export async function POST(request: Request) {
+  const limit = await checkRateLimit("register", getClientIp(request.headers));
+  if (!limit.success) {
+    return NextResponse.json<RegisterResponse>(
+      { success: false, error: getRateLimitMessage(limit.reset) },
+      { status: 429, headers: { "Retry-After": String(getRetryAfterSeconds(limit.reset)) } },
+    );
+  }
+
   let body: unknown;
   try {
     body = await request.json();
