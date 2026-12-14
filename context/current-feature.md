@@ -1,23 +1,16 @@
-# Current Feature: Vitest Setup
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Vitest set up for unit tests of server actions and utilities only (no component tests)
-- `npm test` / `npm run test:watch` scripts, `@/` alias works in tests
-- Starter tests showing the patterns: pure utilities and a server action with mocked auth/Prisma
-- Workflow and docs updated to include unit tests
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- `vitest.config.mts` (`.mts` avoids Vite's CJS config warning): Node environment, `@` alias, `include` limited to `src/actions/**/*.test.ts` and `src/lib/**/*.test.ts`, `clearMocks`
-- Vitest 5 needs `@types/node` ≥ 22: bumped `^20` → `^22` (local Node is 26)
-- Starter tests: `src/lib/auth/routes.test.ts`, `src/lib/constants/item-types.test.ts`, `src/actions/profile.test.ts` (32 tests)
-- Docs: `CLAUDE.md` commands, `context/ai-interaction.md` workflow step 4, Testing section in `context/coding-standards.md`
-- `npm audit` shows 3 high issues from Prisma's `effect` dependency; they were there before and are not from Vitest
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -45,3 +38,4 @@ In Progress
 - Rate Limiting for Auth — `@upstash/ratelimit` + `@upstash/redis`, sliding-window limiters in `src/lib/rate-limit.ts` (`checkRateLimit(action, key)`, `getClientIp`, `Retry-After`/message helpers, prefix `devstash:ratelimit:<action>`, fails open when unconfigured, on errors or after a 3 s timeout): sign-in 5/15 min by IP + email inside `authorizeCredentials` (`RateLimitedError`, also covers direct posts to the NextAuth callback), register 3/1 h by IP (`429` + `Retry-After`), forgot password 3/1 h by IP, reset password 5/15 min by IP, resend verification 3/15 min by IP + email; "Too many attempts. Please try again in X minutes." shown as a toast via `useRateLimitToast`; verified sign-in, register, forgot password and resend verification against Upstash. Not tested: reset password form, fail-open path. Open: no IP-only sign-in limit (credential stuffing across emails), no limit on change password (Completed)
 - Fix: Recent Items Border Color — each dashboard recent item is its own card with a type-colored ring (`ITEM_TYPE_RING_COLORS`), matching collection and pinned cards; skeleton updated; build passes, not checked in the browser (Completed)
 - Items List View — `/items/[type]` (`src/app/items/layout.tsx` with `AppShell`, `[type]/page.tsx`, `[type]/error.tsx` with `retry()`); slug reversed by `getItemTypeNameFromSlug` and looked up via `getItemTypeBySlug` (system + user's own types, unknown → `notFound()`); `getItemsByType` returns the signed-in user's items (session via `auth()`, not the demo user), pinned first then newest; header with `TypeIcon`, label and count; `ItemGrid` (1 col, 2 from `md`) of `ItemCard`s with a 4px type-colored left border (`ITEM_TYPE_BORDER_COLORS`), title, description, pin/favorite icons, preview, tags and date; Suspense skeletons. Follow-ups: pagination for `getItemsByType`, shared `ItemPreview` (duplicated from `PinnedItemCard`), dashboard still on the demo user. Build passes, not checked in the browser (Completed)
+- Vitest Setup — Vitest 5 (`vitest.config.mts`, Node environment, `@` alias, `clearMocks`), tests limited to server actions and utilities (`src/actions/**/*.test.ts`, `src/lib/**/*.test.ts`, no component tests); `npm test` and `npm run test:watch`; `@types/node` bumped `^20` → `^22` (Vitest 5 peer requirement); starter tests (32) for `getSafeCallbackUrl`/`isProtectedPath`, item type slug helpers, and `changePassword`/`deleteAccount` with mocked `@/auth`, Prisma and password helpers (`vi.hoisted` + top-level `vi.mock`); docs: `CLAUDE.md` commands, workflow step 4 and the commit rule in `context/ai-interaction.md` now include `npm test`, Testing section in `context/coding-standards.md` (also fixed its unclosed code fence), `test` action in the feature skill. `npm audit` still shows 3 high issues from Prisma's `effect` dependency, not from Vitest (Completed)
