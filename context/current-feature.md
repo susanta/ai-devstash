@@ -1,16 +1,22 @@
-# Current Feature
+# Current Feature: Items Grid Three Columns
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Item listing (`/items/[type]`) shows three cards per row on larger screens instead of two
+- Stays responsive: 1 column on mobile, 2 on medium, 3 on large
+- Loading skeleton uses the same columns
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Only `src/components/items/ItemGrid.tsx` changes (`ItemGrid` and `ItemGridSkeleton`, currently `grid gap-4 md:grid-cols-2`)
+- Breakpoint for 3 columns: `xl` (1280px), not `lg`. At `lg` the sidebar takes ~256px, leaving ~250px per card, too narrow for the icon, title, tags and date. `xl` matches the dashboard's recent collections grid (`sm:grid-cols-2 xl:grid-cols-3`)
+- Page container is `max-w-6xl`, so cards stay ~350px wide at 3 columns on wide screens
+- Skeleton count (`SKELETON_CARD_COUNT` in `src/app/items/[type]/page.tsx`) 4 → 6 so it fills two rows of three
+- No server actions or utilities change, so no new unit tests
 
 ## History
 
