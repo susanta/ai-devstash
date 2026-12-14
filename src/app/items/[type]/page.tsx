@@ -1,0 +1,65 @@
+import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+
+import { auth } from "@/auth";
+import { TypeIcon } from "@/components/dashboard/TypeIcon";
+import { ItemGrid, ItemGridSkeleton } from "@/components/items/ItemGrid";
+import { Skeleton } from "@/components/ui/skeleton";
+import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { getItemTypeLabel } from "@/lib/constants/item-types";
+import { getItemsByType, getItemTypeBySlug } from "@/lib/db/items";
+
+const SKELETON_CARD_COUNT = 4;
+
+async function ItemsContent({ params }: { params: PageProps<"/items/[type]">["params"] }) {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) redirect(SIGN_IN_PATH);
+
+  const { type: slug } = await params;
+  const itemType = await getItemTypeBySlug(userId, slug);
+  if (!itemType) notFound();
+
+  const items = await getItemsByType(userId, itemType.id);
+  const label = getItemTypeLabel(itemType.name);
+
+  return (
+    <>
+      <header className="flex items-center gap-3">
+        <TypeIcon typeName={itemType.name} size="md" />
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">{label}</h1>
+          <p className="text-sm text-muted-foreground">
+            {items.length} {items.length === 1 ? "item" : "items"}
+          </p>
+        </div>
+      </header>
+      <ItemGrid items={items} emptyMessage={`No ${label.toLowerCase()} yet.`} />
+    </>
+  );
+}
+
+function ItemsContentSkeleton() {
+  return (
+    <>
+      <header className="flex items-center gap-3">
+        <Skeleton className="size-8" />
+        <div className="space-y-2">
+          <Skeleton className="h-7 w-32" />
+          <Skeleton className="h-4 w-16" />
+        </div>
+      </header>
+      <ItemGridSkeleton count={SKELETON_CARD_COUNT} />
+    </>
+  );
+}
+
+export default function ItemsPage({ params }: PageProps<"/items/[type]">) {
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
+      <Suspense fallback={<ItemsContentSkeleton />}>
+        <ItemsContent params={params} />
+      </Suspense>
+    </div>
+  );
+}

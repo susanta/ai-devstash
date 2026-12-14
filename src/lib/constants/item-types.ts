@@ -59,6 +59,16 @@ export const ITEM_TYPE_DOT_COLORS: Record<string, string> = {
   link: "bg-link",
 };
 
+export const ITEM_TYPE_BORDER_COLORS: Record<string, string> = {
+  snippet: "border-l-snippet",
+  prompt: "border-l-prompt",
+  command: "border-l-command",
+  note: "border-l-note",
+  file: "border-l-file",
+  image: "border-l-image",
+  link: "border-l-link",
+};
+
 /** Item types that require a Pro subscription */
 export const PRO_ITEM_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
 
@@ -72,6 +82,11 @@ export function getSystemTypeOrder(typeName: string): number {
 
 export function getItemTypeHref(typeName: string): string {
   return `/items/${typeName}s`;
+}
+
+/** Reverses `getItemTypeHref`: "snippets" → "snippet". Null when the slug can't be a type. */
+export function getItemTypeNameFromSlug(slug: string): string | null {
+  return slug.length > 1 && slug.endsWith("s") ? slug.slice(0, -1) : null;
 }
 
 export function getItemTypeLabel(typeName: string): string {

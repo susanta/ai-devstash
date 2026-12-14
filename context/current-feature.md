@@ -1,16 +1,29 @@
-# Current Feature
+# Current Feature: Items List View
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Dynamic route `/items/[type]` (e.g. `/items/snippets`, `/items/notes`)
+- Fetch and display the items of that type
+- Responsive grid of `ItemCard` components, two columns from `md` up
+- Each card has a left border colored by its item type
+- Follow existing codebase patterns
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/item-list-view-spec.md`
+- Design reference: `docs/item-crud-architecture.md` (sections 2, 3 and 5). This feature is the read-only list page only: no drawer, forms or mutations
+- Slug → type: sidebar links use `getItemTypeHref` (`/items/snippets`); reverse it and look the type up in the DB (system types + user's own); unknown slug → `notFound()`
+- Queries go in `src/lib/db/items.ts` (`cache()` + explicit `select`, like `getRecentItems`); components in `src/components/items/`
+- `cacheComponents` is on: read `params` and the user inside `<Suspense>` with skeleton fallbacks, as on the dashboard and profile pages
+- `/items` is already protected by the proxy; needs an `items/layout.tsx` with `AppShell`
+- Left border: needs new type-colored `border-l` classes (current `ITEM_TYPE_RING_COLORS` color the whole ring)
+- Error boundary: `src/app/items/[type]/error.tsx` with `retry()`, same as the dashboard's
+- Follow-ups (not in this feature): pagination for `getItemsByType` (unbounded for Pro), shared `ItemPreview` component (preview block duplicated from `PinnedItemCard`)
+- Which user: the items page uses the signed-in session user (`auth()`, as on `/profile`); the dashboard still reads the demo user via `getCurrentUser()` (separate fix)
 
 ## History
 
