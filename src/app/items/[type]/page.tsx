@@ -9,7 +9,7 @@ import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getItemTypeLabel } from "@/lib/constants/item-types";
 import { getItemsByType, getItemTypeBySlug } from "@/lib/db/items";
 
-const SKELETON_CARD_COUNT = 4;
+const SKELETON_CARD_COUNT = 6;
 
 async function ItemsContent({ params }: { params: PageProps<"/items/[type]">["params"] }) {
   const session = await auth();

@@ -1,6 +1,9 @@
 import { ItemCard, ItemCardSkeleton } from "@/components/items/ItemCard";
 import type { DashboardItem } from "@/lib/db/items";
 
+// 1 column on mobile, 2 from md, 3 from xl (at lg the sidebar leaves cards too narrow).
+const GRID_CLASSES = "grid gap-4 md:grid-cols-2 xl:grid-cols-3";
+
 interface ItemGridProps {
   items: DashboardItem[];
   emptyMessage: string;
@@ -12,7 +15,7 @@ export function ItemGrid({ items, emptyMessage }: ItemGridProps) {
   }
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className={GRID_CLASSES}>
       {items.map((item) => (
         <ItemCard key={item.id} item={item} />
       ))}
@@ -22,7 +25,7 @@ export function ItemGrid({ items, emptyMessage }: ItemGridProps) {
 
 export function ItemGridSkeleton({ count }: { count: number }) {
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className={GRID_CLASSES}>
       {Array.from({ length: count }, (_, i) => (
         <ItemCardSkeleton key={i} />
       ))}
