@@ -1,6 +1,6 @@
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
-import { getSystemTypeOrder } from "@/lib/constants/item-types";
+import { getItemTypeNameFromSlug, getSystemTypeOrder } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 
 export interface ItemStats {
@@ -97,6 +97,36 @@ export const getPinnedItems = cache(
       where: { userId, isPinned: true },
       orderBy: newestFirst,
       take: limit,
+      select: dashboardItemSelect,
+    });
+    return items.map(toDashboardItem);
+  },
+);
+
+export interface ItemTypeSummary {
+  id: string;
+  name: string;
+}
+
+/** A system type or one of the user's own types, looked up by its URL slug ("snippets"). */
+export const getItemTypeBySlug = cache(
+  async (userId: string, slug: string): Promise<ItemTypeSummary | null> => {
+    const name = getItemTypeNameFromSlug(slug);
+    if (!name) return null;
+
+    return prisma.itemType.findFirst({
+      where: { name, OR: [{ isSystem: true }, { userId }] },
+      select: { id: true, name: true },
+    });
+  },
+);
+
+/** The user's items of one type, pinned first, then newest first. */
+export const getItemsByType = cache(
+  async (userId: string, itemTypeId: string): Promise<DashboardItem[]> => {
+    const items = await prisma.item.findMany({
+      where: { userId, itemTypeId },
+      orderBy: [{ isPinned: "desc" }, ...newestFirst],
       select: dashboardItemSelect,
     });
     return items.map(toDashboardItem);
