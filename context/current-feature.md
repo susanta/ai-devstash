@@ -2,16 +2,13 @@
 
 ## Status
 
-In Progress — Fix: Recent Items Border Color
+Not Started
 
 ## Goals
 
-- Each recent item on the dashboard is its own card with a border ring in its type color, matching the recent collection and pinned item cards (`ITEM_TYPE_RING_COLORS`)
-- Skeleton matches the new card layout
+<!-- Bullet points of what success looks like -->
 
 ## Notes
-
-- Before: recent items were rows inside one shared card, so no per-item border color
 
 <!-- Additional context, constraints, or details from spec -->
 
@@ -39,3 +36,4 @@ In Progress — Fix: Recent Items Border Color
 - Forgot Password — "Forgot password?" link on `/sign-in`, public `/forgot-password` (`requestPasswordReset` server action, neutral response, 60 s cooldown, only accounts with a password; after sending shows a "Check your email" confirmation with a "Try a different email" button) and `/reset-password` (token checked without consuming; `Referrer-Policy: no-referrer`); reset tokens reuse `VerificationToken` with a `password-reset:` identifier prefix (no migration), single-use, SHA-256-hashed, 1 h TTL, replaced per request (`src/lib/auth/password-reset.ts`, template `src/lib/email/templates/reset-password.ts`); `resetPassword` action consumes the token, saves the new bcrypt hash, sets `emailVerified` and revokes all refresh tokens in one transaction, then redirects to sign-in with a success message; email verification and reset tokens can't be used for each other; `db:cleanup` removes reset tokens; shared `escapeHtml` and password Zod rules. Known gaps: other sessions end within the 15-min access window, request timing can hint whether an account exists, cooldown isn't atomic (Completed)
 - Profile Page — `/profile` reads the signed-in user (not the demo user): info card with `UserAvatar`, name, email and "Member since" (`getProfileUser` in `src/lib/db/users.ts`, exposes `hasPassword`, never the hash); usage stats with total items, total collections and a per-type breakdown of the 7 system types (reuses `getItemStats`, `getCollectionStats`, `getSidebarItemTypes`); change password form only for accounts with a password (`changePassword` in `src/actions/profile.ts`: checks current password, saves new hash, revokes all refresh tokens, signs out to sign-in with "Password updated"); danger zone with shadcn `alert-dialog` confirmation (`deleteAccount`: deletes the user with cascaded content and verification/reset tokens, then signs out; demo account refused); `changePasswordSchema` reuses password rules; components in `src/components/profile/`; spec in `context/features/profile-spec.md` (Completed)
 - Rate Limiting for Auth — `@upstash/ratelimit` + `@upstash/redis`, sliding-window limiters in `src/lib/rate-limit.ts` (`checkRateLimit(action, key)`, `getClientIp`, `Retry-After`/message helpers, prefix `devstash:ratelimit:<action>`, fails open when unconfigured, on errors or after a 3 s timeout): sign-in 5/15 min by IP + email inside `authorizeCredentials` (`RateLimitedError`, also covers direct posts to the NextAuth callback), register 3/1 h by IP (`429` + `Retry-After`), forgot password 3/1 h by IP, reset password 5/15 min by IP, resend verification 3/15 min by IP + email; "Too many attempts. Please try again in X minutes." shown as a toast via `useRateLimitToast`; verified sign-in, register, forgot password and resend verification against Upstash. Not tested: reset password form, fail-open path. Open: no IP-only sign-in limit (credential stuffing across emails), no limit on change password (Completed)
+- Fix: Recent Items Border Color — each dashboard recent item is its own card with a type-colored ring (`ITEM_TYPE_RING_COLORS`), matching collection and pinned cards; skeleton updated; build passes, not checked in the browser (Completed)
