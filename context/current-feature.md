@@ -1,22 +1,16 @@
-# Current Feature: Items Grid Three Columns
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Item listing (`/items/[type]`) shows three cards per row on larger screens instead of two
-- Stays responsive: 1 column on mobile, 2 on medium, 3 on large
-- Loading skeleton uses the same columns
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Only `src/components/items/ItemGrid.tsx` changes (`ItemGrid` and `ItemGridSkeleton`, currently `grid gap-4 md:grid-cols-2`)
-- Breakpoint for 3 columns: `xl` (1280px), not `lg`. At `lg` the sidebar takes ~256px, leaving ~250px per card, too narrow for the icon, title, tags and date. `xl` matches the dashboard's recent collections grid (`sm:grid-cols-2 xl:grid-cols-3`)
-- Page container is `max-w-6xl`, so cards stay ~350px wide at 3 columns on wide screens
-- Skeleton count (`SKELETON_CARD_COUNT` in `src/app/items/[type]/page.tsx`) 4 → 6 so it fills two rows of three
-- No server actions or utilities change, so no new unit tests
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -45,3 +39,4 @@ In Progress
 - Fix: Recent Items Border Color — each dashboard recent item is its own card with a type-colored ring (`ITEM_TYPE_RING_COLORS`), matching collection and pinned cards; skeleton updated; build passes, not checked in the browser (Completed)
 - Items List View — `/items/[type]` (`src/app/items/layout.tsx` with `AppShell`, `[type]/page.tsx`, `[type]/error.tsx` with `retry()`); slug reversed by `getItemTypeNameFromSlug` and looked up via `getItemTypeBySlug` (system + user's own types, unknown → `notFound()`); `getItemsByType` returns the signed-in user's items (session via `auth()`, not the demo user), pinned first then newest; header with `TypeIcon`, label and count; `ItemGrid` (1 col, 2 from `md`) of `ItemCard`s with a 4px type-colored left border (`ITEM_TYPE_BORDER_COLORS`), title, description, pin/favorite icons, preview, tags and date; Suspense skeletons. Follow-ups: pagination for `getItemsByType`, shared `ItemPreview` (duplicated from `PinnedItemCard`), dashboard still on the demo user. Build passes, not checked in the browser (Completed)
 - Vitest Setup — Vitest 5 (`vitest.config.mts`, Node environment, `@` alias, `clearMocks`), tests limited to server actions and utilities (`src/actions/**/*.test.ts`, `src/lib/**/*.test.ts`, no component tests); `npm test` and `npm run test:watch`; `@types/node` bumped `^20` → `^22` (Vitest 5 peer requirement); starter tests (32) for `getSafeCallbackUrl`/`isProtectedPath`, item type slug helpers, and `changePassword`/`deleteAccount` with mocked `@/auth`, Prisma and password helpers (`vi.hoisted` + top-level `vi.mock`); docs: `CLAUDE.md` commands, workflow step 4 and the commit rule in `context/ai-interaction.md` now include `npm test`, Testing section in `context/coding-standards.md` (also fixed its unclosed code fence), `test` action in the feature skill. `npm audit` still shows 3 high issues from Prisma's `effect` dependency, not from Vitest (Completed)
+- Items Grid Three Columns — `/items/[type]` grid is 1 column on mobile, 2 from `md`, 3 from `xl` (not `lg`: the sidebar leaves cards too narrow; matches the dashboard collections grid), shared `GRID_CLASSES` in `ItemGrid.tsx` for grid and skeleton; `SKELETON_CARD_COUNT` 4 → 6; no actions or utilities changed, so no new tests. Tests, lint and build pass, not checked in the browser (Completed)
