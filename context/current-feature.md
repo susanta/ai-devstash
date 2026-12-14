@@ -1,29 +1,16 @@
-# Current Feature: Items List View
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Dynamic route `/items/[type]` (e.g. `/items/snippets`, `/items/notes`)
-- Fetch and display the items of that type
-- Responsive grid of `ItemCard` components, two columns from `md` up
-- Each card has a left border colored by its item type
-- Follow existing codebase patterns
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/item-list-view-spec.md`
-- Design reference: `docs/item-crud-architecture.md` (sections 2, 3 and 5). This feature is the read-only list page only: no drawer, forms or mutations
-- Slug → type: sidebar links use `getItemTypeHref` (`/items/snippets`); reverse it and look the type up in the DB (system types + user's own); unknown slug → `notFound()`
-- Queries go in `src/lib/db/items.ts` (`cache()` + explicit `select`, like `getRecentItems`); components in `src/components/items/`
-- `cacheComponents` is on: read `params` and the user inside `<Suspense>` with skeleton fallbacks, as on the dashboard and profile pages
-- `/items` is already protected by the proxy; needs an `items/layout.tsx` with `AppShell`
-- Left border: needs new type-colored `border-l` classes (current `ITEM_TYPE_RING_COLORS` color the whole ring)
-- Error boundary: `src/app/items/[type]/error.tsx` with `retry()`, same as the dashboard's
-- Follow-ups (not in this feature): pagination for `getItemsByType` (unbounded for Pro), shared `ItemPreview` component (preview block duplicated from `PinnedItemCard`)
-- Which user: the items page uses the signed-in session user (`auth()`, as on `/profile`); the dashboard still reads the demo user via `getCurrentUser()` (separate fix)
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -50,3 +37,4 @@ In Progress
 - Profile Page — `/profile` reads the signed-in user (not the demo user): info card with `UserAvatar`, name, email and "Member since" (`getProfileUser` in `src/lib/db/users.ts`, exposes `hasPassword`, never the hash); usage stats with total items, total collections and a per-type breakdown of the 7 system types (reuses `getItemStats`, `getCollectionStats`, `getSidebarItemTypes`); change password form only for accounts with a password (`changePassword` in `src/actions/profile.ts`: checks current password, saves new hash, revokes all refresh tokens, signs out to sign-in with "Password updated"); danger zone with shadcn `alert-dialog` confirmation (`deleteAccount`: deletes the user with cascaded content and verification/reset tokens, then signs out; demo account refused); `changePasswordSchema` reuses password rules; components in `src/components/profile/`; spec in `context/features/profile-spec.md` (Completed)
 - Rate Limiting for Auth — `@upstash/ratelimit` + `@upstash/redis`, sliding-window limiters in `src/lib/rate-limit.ts` (`checkRateLimit(action, key)`, `getClientIp`, `Retry-After`/message helpers, prefix `devstash:ratelimit:<action>`, fails open when unconfigured, on errors or after a 3 s timeout): sign-in 5/15 min by IP + email inside `authorizeCredentials` (`RateLimitedError`, also covers direct posts to the NextAuth callback), register 3/1 h by IP (`429` + `Retry-After`), forgot password 3/1 h by IP, reset password 5/15 min by IP, resend verification 3/15 min by IP + email; "Too many attempts. Please try again in X minutes." shown as a toast via `useRateLimitToast`; verified sign-in, register, forgot password and resend verification against Upstash. Not tested: reset password form, fail-open path. Open: no IP-only sign-in limit (credential stuffing across emails), no limit on change password (Completed)
 - Fix: Recent Items Border Color — each dashboard recent item is its own card with a type-colored ring (`ITEM_TYPE_RING_COLORS`), matching collection and pinned cards; skeleton updated; build passes, not checked in the browser (Completed)
+- Items List View — `/items/[type]` (`src/app/items/layout.tsx` with `AppShell`, `[type]/page.tsx`, `[type]/error.tsx` with `retry()`); slug reversed by `getItemTypeNameFromSlug` and looked up via `getItemTypeBySlug` (system + user's own types, unknown → `notFound()`); `getItemsByType` returns the signed-in user's items (session via `auth()`, not the demo user), pinned first then newest; header with `TypeIcon`, label and count; `ItemGrid` (1 col, 2 from `md`) of `ItemCard`s with a 4px type-colored left border (`ITEM_TYPE_BORDER_COLORS`), title, description, pin/favorite icons, preview, tags and date; Suspense skeletons. Follow-ups: pagination for `getItemsByType`, shared `ItemPreview` (duplicated from `PinnedItemCard`), dashboard still on the demo user. Build passes, not checked in the browser (Completed)
