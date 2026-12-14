@@ -46,6 +46,7 @@ Example v4 configuration:
 @theme {
   --color-primary: oklch(50% 0.2 250);
 }
+```
 
 ## File Organization
 
@@ -89,9 +90,17 @@ Example v4 configuration:
 - Return `{ success, data, error }` pattern from actions
 - Display user-friendly error messages via toast
 
+## Testing
+
+- Vitest (`vitest.config.mts`), Node environment, run with `npm test`
+- Test **server actions** (`src/actions/`) and **utilities** (`src/lib/`) only. No component tests
+- Test files sit next to the code: `src/actions/items.test.ts` for `src/actions/items.ts`
+- Mock external boundaries, never hit the real database or services: `@/auth`, `@/lib/prisma`, email, rate limiting. Use `vi.hoisted` + top-level `vi.mock` (see `src/actions/profile.test.ts`)
+- Cover the auth check, invalid input, the success path and the error path of each action
+- Import with the `@/` alias, same as app code
+
 ## Code Quality
 
 - No commented-out code unless specified
 - No unused imports or variables
 - Keep functions under 50 lines when possible
-```

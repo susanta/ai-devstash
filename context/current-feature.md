@@ -1,16 +1,23 @@
-# Current Feature
+# Current Feature: Vitest Setup
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Vitest set up for unit tests of server actions and utilities only (no component tests)
+- `npm test` / `npm run test:watch` scripts, `@/` alias works in tests
+- Starter tests showing the patterns: pure utilities and a server action with mocked auth/Prisma
+- Workflow and docs updated to include unit tests
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- `vitest.config.mts` (`.mts` avoids Vite's CJS config warning): Node environment, `@` alias, `include` limited to `src/actions/**/*.test.ts` and `src/lib/**/*.test.ts`, `clearMocks`
+- Vitest 5 needs `@types/node` ≥ 22: bumped `^20` → `^22` (local Node is 26)
+- Starter tests: `src/lib/auth/routes.test.ts`, `src/lib/constants/item-types.test.ts`, `src/actions/profile.test.ts` (32 tests)
+- Docs: `CLAUDE.md` commands, `context/ai-interaction.md` workflow step 4, Testing section in `context/coding-standards.md`
+- `npm audit` shows 3 high issues from Prisma's `effect` dependency; they were there before and are not from Vitest
 
 ## History
 
