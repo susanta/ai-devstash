@@ -2,13 +2,16 @@
 
 ## Status
 
-Not Started
+In Progress — Fix: Recent Items Border Color
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Each recent item on the dashboard is its own card with a border ring in its type color, matching the recent collection and pinned item cards (`ITEM_TYPE_RING_COLORS`)
+- Skeleton matches the new card layout
 
 ## Notes
+
+- Before: recent items were rows inside one shared card, so no per-item border color
 
 <!-- Additional context, constraints, or details from spec -->
 
