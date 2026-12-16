@@ -4,15 +4,17 @@ const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   getOwnedItemTypeName: vi.fn(),
   updateItem: vi.fn(),
+  deleteItem: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/db/items", () => ({
   getOwnedItemTypeName: mocks.getOwnedItemTypeName,
   updateItem: mocks.updateItem,
+  deleteItem: mocks.deleteItem,
 }));
 
-import { updateItem, updateItemFromForm } from "@/actions/items";
+import { deleteItem, updateItem, updateItemFromForm } from "@/actions/items";
 import type { UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetail } from "@/types/item";
 
@@ -165,5 +167,53 @@ describe("updateItemFromForm", () => {
     const result = await updateItemFromForm("item-1", editForm({ title: "Title" }));
 
     expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+  });
+});
+
+describe("deleteItem", () => {
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.deleteItem.mockResolvedValue(true);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    const result = await deleteItem("item-1");
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.deleteItem).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty item id without touching the database", async () => {
+    const result = await deleteItem("");
+
+    expect(result).toEqual({ success: false, error: "This item no longer exists." });
+    expect(mocks.deleteItem).not.toHaveBeenCalled();
+  });
+
+  it("refuses items that are missing or not the user's", async () => {
+    mocks.deleteItem.mockResolvedValue(false);
+
+    const result = await deleteItem("someone-elses-item");
+
+    expect(mocks.deleteItem).toHaveBeenCalledWith("user-1", "someone-elses-item");
+    expect(result).toEqual({ success: false, error: "This item no longer exists." });
+  });
+
+  it("deletes the user's item and returns its id", async () => {
+    const result = await deleteItem("item-1");
+
+    expect(mocks.deleteItem).toHaveBeenCalledWith("user-1", "item-1");
+    expect(result).toEqual({ success: true, data: { id: "item-1" } });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.deleteItem.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await deleteItem("item-1");
+
+    expect(result).toEqual({ success: false, error: "Could not delete this item. Please try again." });
   });
 });

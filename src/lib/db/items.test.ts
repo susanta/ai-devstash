@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => {
   return {
     tx,
     prisma: {
-      item: { findFirst: vi.fn() },
+      item: { findFirst: vi.fn(), deleteMany: vi.fn() },
       $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
     },
   };
@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
-import { getItemDetail, getOwnedItemTypeName, updateItem } from "@/lib/db/items";
+import { deleteItem, getItemDetail, getOwnedItemTypeName, updateItem } from "@/lib/db/items";
 
 const ITEM_ROW = {
   id: "item-1",
@@ -166,5 +166,28 @@ describe("updateItem", () => {
     mocks.tx.item.update.mockRejectedValue(new Error("Record not found"));
 
     await expect(updateItem("user-1", "item-1", UPDATE)).rejects.toThrow("Record not found");
+  });
+});
+
+describe("deleteItem", () => {
+  it("deletes only the user's own item and reports success", async () => {
+    mocks.prisma.item.deleteMany.mockResolvedValue({ count: 1 });
+
+    const deleted = await deleteItem("user-1", "item-1");
+
+    expect(mocks.prisma.item.deleteMany).toHaveBeenCalledWith({ where: { id: "item-1", userId: "user-1" } });
+    expect(deleted).toBe(true);
+  });
+
+  it("returns false when nothing matched (missing or not theirs)", async () => {
+    mocks.prisma.item.deleteMany.mockResolvedValue({ count: 0 });
+
+    expect(await deleteItem("user-1", "someone-elses-item")).toBe(false);
+  });
+
+  it("lets database errors reach the caller", async () => {
+    mocks.prisma.item.deleteMany.mockRejectedValue(new Error("connection lost"));
+
+    await expect(deleteItem("user-1", "item-1")).rejects.toThrow("connection lost");
   });
 });

@@ -1,16 +1,31 @@
-# Current Feature
+# Current Feature: Delete Items
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- The Delete button in the item drawer's action bar is enabled (it is disabled today)
+- Clicking Delete opens a shadcn `AlertDialog` confirmation naming the item title, with Cancel and a destructive Delete action
+- Confirming calls a `deleteItem(itemId)` server action in `src/actions/items.ts`:
+  - `auth()` check, returns an error when signed out
+  - Validates the id
+  - Deletes only an item owned by the signed-in user (missing or not owned → "Item not found", no detail leaked)
+  - Returns `{ success, data, error }` like the other actions; try/catch with a generic error
+- On success: toast ("Item deleted"), the drawer closes, and `router.refresh()` updates the dashboard, `/items/[type]` lists, sidebar counts and stats
+- On failure: error toast, dialog and drawer stay open
+- Confirm button disabled and shows a pending state while deleting; dialog can't fire twice
+- Unit tests for `deleteItem`: signed out, invalid id, not found / not owned, success, database error
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- `alert-dialog` is already installed (used by the profile danger zone); reuse the same pattern
+- Delete query goes in `src/lib/db/items.ts` (e.g. `deleteItem(userId, itemId)` using `deleteMany` scoped by `userId`, or ownership check then delete); `ItemCollection` rows cascade, tags are many-to-many so the item's tag links go away with it
+- Tags left without items are not cleaned up (same as edit mode); no file/R2 cleanup yet since uploads don't exist
+- Delete only from the drawer (no delete on cards, no bulk delete)
+- Favorite and Pin stay disabled (separate features)
+- Known gap still applies: dashboard lists the demo user's items, so dashboard deletes only work for the demo account
 
 ## History
 

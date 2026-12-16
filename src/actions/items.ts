@@ -4,7 +4,12 @@ import { z } from "zod";
 
 import { auth } from "@/auth";
 import { getItemTypeFields } from "@/lib/constants/item-types";
-import { getOwnedItemTypeName, updateItem as updateItemInDb, type ItemUpdate } from "@/lib/db/items";
+import {
+  deleteItem as deleteItemInDb,
+  getOwnedItemTypeName,
+  updateItem as updateItemInDb,
+  type ItemUpdate,
+} from "@/lib/db/items";
 import {
   formDataToUpdateItemInput,
   updateItemSchema,
@@ -23,6 +28,9 @@ const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const INVALID_INPUT_ERROR = "Please fix the highlighted fields.";
 const NOT_FOUND_ERROR = "This item no longer exists.";
 const UPDATE_ITEM_ERROR = "Could not save your changes. Please try again.";
+const DELETE_ITEM_ERROR = "Could not delete this item. Please try again.";
+
+export type DeleteItemResult = { success: true; data: { id: string } } | { success: false; error: string };
 
 /** Keeps only the fields this item's type has, so e.g. a link can't be given content. */
 function toItemUpdate(typeName: string, data: UpdateItemData): ItemUpdate {
@@ -62,6 +70,24 @@ export async function updateItem(itemId: string, input: UpdateItemInput): Promis
   } catch (error) {
     console.error("Update item failed", error);
     return { success: false, error: UPDATE_ITEM_ERROR };
+  }
+}
+
+/** Deletes one of the signed-in user's items from the item drawer. */
+export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
+  const session = await auth();
+  const userId = session?.user?.id;
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+
+  try {
+    const deleted = await deleteItemInDb(userId, itemId);
+    if (!deleted) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: { id: itemId } };
+  } catch (error) {
+    console.error("Delete item failed", error);
+    return { success: false, error: DELETE_ITEM_ERROR };
   }
 }
 

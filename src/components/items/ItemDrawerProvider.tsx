@@ -80,6 +80,7 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
         onEdit={() => setEditing(true)}
         onCancelEdit={() => setEditing(false)}
         onSaved={handleSaved}
+        onDeleted={() => handleOpenChange(false)}
       />
     </ItemDrawerContext.Provider>
   );
