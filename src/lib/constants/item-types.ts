@@ -72,6 +72,10 @@ export const ITEM_TYPE_BORDER_COLORS: Record<string, string> = {
 /** Item types that require a Pro subscription */
 export const PRO_ITEM_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
 
+/** System types that can be created from the New item dialog (File and Image need uploads). */
+export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
+export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
+
 /** Types whose text content can be edited. */
 const CONTENT_TYPES: ReadonlySet<string> = new Set(["snippet", "prompt", "command", "note"]);
 /** Types that record a programming language. */

@@ -1,16 +1,33 @@
-# Current Feature
+# Current Feature: Item Create
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- The "New item" button in the top bar (`src/components/layout/TopBar.tsx`, display-only today) opens a shadcn `Dialog` modal
+- Type selector with the 5 free types: snippet, prompt, command, note, link (no file/image)
+- Fields change with the selected type:
+  - All types: title (required), description, tags
+  - snippet/command: content, language
+  - prompt/note: content
+  - link: URL (required)
+- Server action `createItem` in `src/actions/items.ts`: `auth()` check, Zod validation, only the selected type's fields kept, `{ success, data, error, fieldErrors }`, try/catch with a generic error
+- Query function `createItem` in `src/lib/db/items.ts`: creates the item for the signed-in user with the system type's id, the right `contentType` (TEXT or URL) and connect-or-create tags
+- On success: toast, modal closes, `router.refresh()` so lists, sidebar counts and stats update
+- Unit tests for the `createItem` action (signed out, invalid input, unknown/disallowed type, link without URL, success, database error) and the query
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/item-create-spec.md`
+- Reuse from edit mode where it fits: the field rules in `updateItemSchema` (`src/lib/validations/items.ts`; limits title 200 / description 2,000 / content 100,000 / language 50 / URL 2,048 / tag 50 / 20 tags, http(s) URLs only, tags deduped), `getItemTypeFields` for which fields a type has, tag connect-or-create from `updateItem`
+- Validate with Zod on the client too, before creating the item: run the same `createItemSchema` in the dialog on submit (like `/register` does), show field errors inline and don't call the server action if it fails; the server action still validates again
+- The type is checked on the server too: only these 5 system types are accepted, so a request can't create file/image items
+- URL is required for links only; content stays optional
+- shadcn `dialog` (and a `select` if used for the type picker) still need to be added
+- Not in scope: adding to collections, file/image uploads, custom types, free-tier item limits
+- Known gap still applies: the dashboard lists the demo user's items, so new items from other accounts show on `/items/[type]` but not on the dashboard
 
 ## History
 

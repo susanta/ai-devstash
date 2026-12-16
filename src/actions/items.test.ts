@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   getOwnedItemTypeName: vi.fn(),
   updateItem: vi.fn(),
   deleteItem: vi.fn(),
+  createItem: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
@@ -12,10 +13,11 @@ vi.mock("@/lib/db/items", () => ({
   getOwnedItemTypeName: mocks.getOwnedItemTypeName,
   updateItem: mocks.updateItem,
   deleteItem: mocks.deleteItem,
+  createItem: mocks.createItem,
 }));
 
-import { deleteItem, updateItem, updateItemFromForm } from "@/actions/items";
-import type { UpdateItemInput } from "@/lib/validations/items";
+import { createItem, deleteItem, updateItem, updateItemFromForm } from "@/actions/items";
+import type { CreateItemInput, UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetail } from "@/types/item";
 
 const INPUT: UpdateItemInput = {
@@ -167,6 +169,87 @@ describe("updateItemFromForm", () => {
     const result = await updateItemFromForm("item-1", editForm({ title: "Title" }));
 
     expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+  });
+});
+
+describe("createItem", () => {
+  const CREATE_INPUT: CreateItemInput = { typeName: "snippet", ...INPUT };
+
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.createItem.mockResolvedValue(UPDATED_ITEM);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    const result = await createItem(CREATE_INPUT);
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.createItem).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for invalid input without touching the database", async () => {
+    const result = await createItem({ ...CREATE_INPUT, title: " " });
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toBe("Please fix the highlighted fields.");
+    expect(result.fieldErrors?.title).toEqual(["Title is required"]);
+    expect(mocks.createItem).not.toHaveBeenCalled();
+  });
+
+  it.each(["file", "image", "custom"])("refuses the %s type", async (typeName) => {
+    const result = await createItem({ ...CREATE_INPUT, typeName } as unknown as CreateItemInput);
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.fieldErrors?.typeName).toEqual(["Choose an item type"]);
+    expect(mocks.createItem).not.toHaveBeenCalled();
+  });
+
+  it("requires a URL for links", async () => {
+    const result = await createItem({ ...CREATE_INPUT, typeName: "link", url: "  " });
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.fieldErrors?.url).toEqual(["URL is required"]);
+    expect(mocks.createItem).not.toHaveBeenCalled();
+  });
+
+  it("creates the item with only the type's fields and returns it", async () => {
+    const result = await createItem(CREATE_INPUT);
+
+    expect(mocks.createItem).toHaveBeenCalledWith("user-1", {
+      typeName: "snippet",
+      title: "New title",
+      description: "New description",
+      content: "console.log(1);",
+      language: "javascript",
+      tags: ["react", "hooks"],
+    });
+    expect(result).toEqual({ success: true, data: UPDATED_ITEM });
+  });
+
+  it("keeps only the URL for links", async () => {
+    await createItem({ ...CREATE_INPUT, typeName: "link" });
+
+    expect(mocks.createItem).toHaveBeenCalledWith("user-1", {
+      typeName: "link",
+      title: "New title",
+      description: "New description",
+      url: "https://example.com",
+      tags: ["react", "hooks"],
+    });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.createItem.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await createItem(CREATE_INPUT);
+
+    expect(result).toEqual({ success: false, error: "Could not create this item. Please try again." });
   });
 });
 

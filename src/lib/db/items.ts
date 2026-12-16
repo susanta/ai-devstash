@@ -1,6 +1,10 @@
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
-import { getItemTypeNameFromSlug, getSystemTypeOrder } from "@/lib/constants/item-types";
+import {
+  getItemTypeFields,
+  getItemTypeNameFromSlug,
+  getSystemTypeOrder,
+} from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 import type { ItemDetail } from "@/types/item";
 
@@ -215,6 +219,38 @@ export async function updateItem(userId: string, itemId: string, data: ItemUpdat
       },
       select: itemDetailSelect,
     });
+  });
+  return toItemDetail(item);
+}
+
+export interface ItemCreate extends ItemUpdate {
+  /** Name of a system item type, e.g. "snippet". */
+  typeName: string;
+}
+
+/**
+ * Creates an item of a system type for the user (connecting or creating its tags)
+ * and returns it. Throws if the system type doesn't exist.
+ */
+export async function createItem(userId: string, data: ItemCreate): Promise<ItemDetail> {
+  const { typeName, tags, ...fields } = data;
+  const itemType = await prisma.itemType.findFirst({
+    where: { name: typeName, isSystem: true, userId: null },
+    select: { id: true },
+  });
+  if (!itemType) throw new Error(`System item type "${typeName}" not found`);
+
+  const item = await prisma.item.create({
+    data: {
+      ...fields,
+      contentType: getItemTypeFields(typeName).url ? "URL" : "TEXT",
+      userId,
+      itemTypeId: itemType.id,
+      tags: {
+        connectOrCreate: tags.map((name) => ({ where: { name }, create: { name } })),
+      },
+    },
+    select: itemDetailSelect,
   });
   return toItemDetail(item);
 }

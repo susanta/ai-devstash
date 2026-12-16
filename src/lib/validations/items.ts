@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { CREATABLE_ITEM_TYPES } from "@/lib/constants/item-types";
 import { isSafeHttpUrl } from "@/lib/url";
 
 export const ITEM_TITLE_MAX_LENGTH = 200;
@@ -57,6 +58,19 @@ export const updateItemSchema = z.object({
 
 export type UpdateItemInput = z.input<typeof updateItemSchema>;
 export type UpdateItemData = z.output<typeof updateItemSchema>;
+
+/** New item dialog: the same field rules as editing, plus the type; links need a URL. */
+export const createItemSchema = updateItemSchema
+  .extend({
+    typeName: z.enum(CREATABLE_ITEM_TYPES, "Choose an item type"),
+  })
+  .refine((data) => data.typeName !== "link" || data.url !== null, {
+    message: "URL is required",
+    path: ["url"],
+  });
+
+export type CreateItemInput = z.input<typeof createItemSchema>;
+export type CreateItemData = z.output<typeof createItemSchema>;
 
 function formText(formData: FormData, name: string): string | null {
   const value = formData.get(name);
