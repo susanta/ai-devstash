@@ -219,6 +219,15 @@ export async function updateItem(userId: string, itemId: string, data: ItemUpdat
   return toItemDetail(item);
 }
 
+/**
+ * Deletes one of the user's items; its collection and tag links go with it.
+ * Returns false if the item is missing or not theirs.
+ */
+export async function deleteItem(userId: string, itemId: string): Promise<boolean> {
+  const { count } = await prisma.item.deleteMany({ where: { id: itemId, userId } });
+  return count > 0;
+}
+
 export const getRecentItems = cache(
   async (userId: string, limit: number): Promise<DashboardItem[]> => {
     const items = await prisma.item.findMany({
