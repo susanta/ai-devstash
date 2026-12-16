@@ -134,35 +134,31 @@ export const getItemsByType = cache(
   },
 );
 
-/** One of the user's items with everything the item drawer shows; null if missing or not theirs. */
-export async function getItemDetail(userId: string, itemId: string): Promise<ItemDetail | null> {
-  const item = await prisma.item.findFirst({
-    where: { id: itemId, userId },
-    select: {
-      id: true,
-      title: true,
-      description: true,
-      contentType: true,
-      content: true,
-      url: true,
-      fileName: true,
-      fileSize: true,
-      language: true,
-      isFavorite: true,
-      isPinned: true,
-      createdAt: true,
-      updatedAt: true,
-      itemType: { select: { name: true } },
-      tags: { select: { name: true }, orderBy: { name: "asc" } },
-      collections: {
-        select: { collection: { select: { id: true, name: true } } },
-        orderBy: { collection: { name: "asc" } },
-      },
-    },
-  });
-  if (!item) return null;
+const itemDetailSelect = {
+  id: true,
+  title: true,
+  description: true,
+  contentType: true,
+  content: true,
+  url: true,
+  fileName: true,
+  fileSize: true,
+  language: true,
+  isFavorite: true,
+  isPinned: true,
+  createdAt: true,
+  updatedAt: true,
+  itemType: { select: { name: true } },
+  tags: { select: { name: true }, orderBy: { name: "asc" } },
+  collections: {
+    select: { collection: { select: { id: true, name: true } } },
+    orderBy: { collection: { name: "asc" } },
+  },
+} satisfies Prisma.ItemSelect;
 
-  const { itemType, tags, collections, createdAt, updatedAt, ...rest } = item;
+type ItemDetailRow = Prisma.ItemGetPayload<{ select: typeof itemDetailSelect }>;
+
+function toItemDetail({ itemType, tags, collections, createdAt, updatedAt, ...rest }: ItemDetailRow): ItemDetail {
   return {
     ...rest,
     createdAt: createdAt.toISOString(),
@@ -171,6 +167,56 @@ export async function getItemDetail(userId: string, itemId: string): Promise<Ite
     tags: tags.map((tag) => tag.name),
     collections: collections.map(({ collection }) => collection),
   };
+}
+
+/** One of the user's items with everything the item drawer shows; null if missing or not theirs. */
+export async function getItemDetail(userId: string, itemId: string): Promise<ItemDetail | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: itemDetailSelect,
+  });
+  return item ? toItemDetail(item) : null;
+}
+
+/** The type name of one of the user's items; null if missing or not theirs. */
+export async function getOwnedItemTypeName(userId: string, itemId: string): Promise<string | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { itemType: { select: { name: true } } },
+  });
+  return item?.itemType.name ?? null;
+}
+
+export interface ItemUpdate {
+  title: string;
+  description: string | null;
+  /** Type-specific fields are left out when the item's type doesn't have them. */
+  content?: string | null;
+  language?: string | null;
+  url?: string | null;
+  tags: string[];
+}
+
+/**
+ * Saves the user's item and replaces its tags (creating tags that don't exist yet).
+ * Throws Prisma's P2025 if the item is missing or not theirs.
+ */
+export async function updateItem(userId: string, itemId: string, data: ItemUpdate): Promise<ItemDetail> {
+  const { tags, ...fields } = data;
+  const item = await prisma.$transaction(async (tx) => {
+    await tx.item.update({ where: { id: itemId, userId }, data: { tags: { set: [] } } });
+    return tx.item.update({
+      where: { id: itemId, userId },
+      data: {
+        ...fields,
+        tags: {
+          connectOrCreate: tags.map((name) => ({ where: { name }, create: { name } })),
+        },
+      },
+      select: itemDetailSelect,
+    });
+  });
+  return toItemDetail(item);
 }
 
 export const getRecentItems = cache(

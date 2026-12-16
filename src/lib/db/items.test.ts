@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
-  prisma: {
-    item: { findFirst: vi.fn() },
-  },
-}));
+const mocks = vi.hoisted(() => {
+  const tx = { item: { update: vi.fn() } };
+  return {
+    tx,
+    prisma: {
+      item: { findFirst: vi.fn() },
+      $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
+    },
+  };
+});
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
-import { getItemDetail } from "@/lib/db/items";
+import { getItemDetail, getOwnedItemTypeName, updateItem } from "@/lib/db/items";
 
 const ITEM_ROW = {
   id: "item-1",
@@ -88,5 +93,78 @@ describe("getItemDetail", () => {
     mocks.prisma.item.findFirst.mockRejectedValue(new Error("connection lost"));
 
     await expect(getItemDetail("user-1", "item-1")).rejects.toThrow("connection lost");
+  });
+});
+
+describe("getOwnedItemTypeName", () => {
+  it("returns the type name of the user's own item", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue({ itemType: { name: "link" } });
+
+    await expect(getOwnedItemTypeName("user-1", "item-1")).resolves.toBe("link");
+    expect(mocks.prisma.item.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "item-1", userId: "user-1" } }),
+    );
+  });
+
+  it("returns null when the item is missing or not the user's", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue(null);
+
+    await expect(getOwnedItemTypeName("user-1", "item-1")).resolves.toBeNull();
+  });
+});
+
+describe("updateItem", () => {
+  const UPDATE = {
+    title: "New title",
+    description: null,
+    content: "new content",
+    language: "typescript",
+    tags: ["react", "testing"],
+  };
+
+  beforeEach(() => {
+    mocks.tx.item.update.mockResolvedValue({ ...ITEM_ROW, title: "New title" });
+  });
+
+  it("clears the old tags, then saves the fields and connects or creates the new tags", async () => {
+    await updateItem("user-1", "item-1", UPDATE);
+
+    const [clearCall, saveCall] = mocks.tx.item.update.mock.calls;
+    expect(clearCall[0]).toEqual({
+      where: { id: "item-1", userId: "user-1" },
+      data: { tags: { set: [] } },
+    });
+    expect(saveCall[0]).toMatchObject({
+      where: { id: "item-1", userId: "user-1" },
+      data: {
+        title: "New title",
+        description: null,
+        content: "new content",
+        language: "typescript",
+        tags: {
+          connectOrCreate: [
+            { where: { name: "react" }, create: { name: "react" } },
+            { where: { name: "testing" }, create: { name: "testing" } },
+          ],
+        },
+      },
+    });
+  });
+
+  it("returns the updated item in the drawer's shape", async () => {
+    const item = await updateItem("user-1", "item-1", UPDATE);
+
+    expect(item.title).toBe("New title");
+    expect(item.updatedAt).toBe("2026-03-01T08:30:00.000Z");
+    expect(item.collections).toEqual([
+      { id: "col-1", name: "React Patterns" },
+      { id: "col-2", name: "Interview Prep" },
+    ]);
+  });
+
+  it("lets errors (e.g. item not found) reach the caller", async () => {
+    mocks.tx.item.update.mockRejectedValue(new Error("Record not found"));
+
+    await expect(updateItem("user-1", "item-1", UPDATE)).rejects.toThrow("Record not found");
   });
 });

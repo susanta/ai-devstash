@@ -1,16 +1,30 @@
-# Current Feature
+# Current Feature: Item Drawer Edit Mode
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Edit (pencil) button switches the open item drawer from view mode to edit mode inline; the action bar becomes Save and Cancel
+- Cancel discards changes and returns to view mode; Save persists, returns to view mode with the updated item (no second fetch), toasts success or error, and calls `router.refresh()` so card lists update
+- Editable for all types: Title (required), Description (textarea), Tags (comma-separated input → tag array)
+- Type-specific fields: Content textarea (snippet, prompt, command, note), Language input (snippet, command), URL input (link)
+- Shown but not editable: item type, collections, created/updated dates
+- Zod schema for the update payload: trimmed non-empty `title`; optional/nullable `description`, `content`, `language`; valid URL or null `url`; `tags` as an array of trimmed non-empty strings
+- `updateItem(itemId, data)` server action in `src/actions/items.ts`: `auth()` check, Zod validation, ownership check, returns `{ success, data, error }` with Zod errors the client can show
+- `updateItem` query in `src/lib/db/items.ts`: disconnects existing tags, connect-or-creates the new ones, returns the updated `ItemDetail`
+- Save disabled on the client while the title is empty
+- Unit tests for the action (auth, invalid input, ownership, success, error) and the Zod schema / tag parsing
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/item-drawer-edit-spec.md`; builds on the Item Drawer feature (`ItemDrawer`, `ItemDrawerBody`, `ItemDrawerProvider`, `getItemDetail`)
+- No form library: controlled inputs with local state; content textarea is plain (code editor comes later)
+- Favorite, Pin and Delete stay disabled; only Edit is wired up in this feature
+- Tag names are globally unique in the schema (`Tag.name @unique`), so tags are shared between users; connect-or-create by name. Tags left with no items aren't cleaned up
+- Decide when starting: dedupe tags (and whether to lowercase them); limit `url` to http(s) to match `isSafeHttpUrl`; length limits on title, description and tags
+- Dashboard still lists the demo user's items while actions use the session, so editing from the dashboard only works for the demo account (known gap from Item Drawer)
 
 ## History
 

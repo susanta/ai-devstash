@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getItemTypeFields,
   getItemTypeHref,
   getItemTypeLabel,
   getItemTypeNameFromSlug,
@@ -30,6 +31,21 @@ describe("item type slugs", () => {
 describe("getItemTypeLabel", () => {
   it("capitalizes and pluralizes", () => {
     expect(getItemTypeLabel("note")).toBe("Notes");
+  });
+});
+
+describe("getItemTypeFields", () => {
+  it.each([
+    ["snippet", { content: true, language: true, url: false }],
+    ["prompt", { content: true, language: false, url: false }],
+    ["command", { content: true, language: true, url: false }],
+    ["note", { content: true, language: false, url: false }],
+    ["link", { content: false, language: false, url: true }],
+    ["file", { content: false, language: false, url: false }],
+    ["image", { content: false, language: false, url: false }],
+    ["custom", { content: false, language: false, url: false }],
+  ])("returns the editable fields for %s", (typeName, expected) => {
+    expect(getItemTypeFields(typeName)).toEqual(expected);
   });
 });
 

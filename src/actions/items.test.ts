@@ -1,0 +1,169 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  auth: vi.fn(),
+  getOwnedItemTypeName: vi.fn(),
+  updateItem: vi.fn(),
+}));
+
+vi.mock("@/auth", () => ({ auth: mocks.auth }));
+vi.mock("@/lib/db/items", () => ({
+  getOwnedItemTypeName: mocks.getOwnedItemTypeName,
+  updateItem: mocks.updateItem,
+}));
+
+import { updateItem, updateItemFromForm } from "@/actions/items";
+import type { UpdateItemInput } from "@/lib/validations/items";
+import type { ItemDetail } from "@/types/item";
+
+const INPUT: UpdateItemInput = {
+  title: "  New title  ",
+  description: "New description",
+  content: "console.log(1);",
+  language: "javascript",
+  url: "https://example.com",
+  tags: ["react", "react", "hooks"],
+};
+
+const UPDATED_ITEM = { id: "item-1", title: "New title" } as ItemDetail;
+
+function signInAs(userId: string | null) {
+  mocks.auth.mockResolvedValue(userId ? { user: { id: userId } } : null);
+}
+
+describe("updateItem", () => {
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.getOwnedItemTypeName.mockResolvedValue("snippet");
+    mocks.updateItem.mockResolvedValue(UPDATED_ITEM);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    const result = await updateItem("item-1", INPUT);
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.getOwnedItemTypeName).not.toHaveBeenCalled();
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for invalid input without touching the database", async () => {
+    const result = await updateItem("item-1", { ...INPUT, title: " ", url: "javascript:alert(1)" });
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.fieldErrors?.title).toEqual(["Title is required"]);
+    expect(result.fieldErrors?.url).toEqual(["Enter a valid http:// or https:// URL"]);
+    expect(mocks.getOwnedItemTypeName).not.toHaveBeenCalled();
+  });
+
+  it("refuses items the user doesn't own", async () => {
+    mocks.getOwnedItemTypeName.mockResolvedValue(null);
+
+    const result = await updateItem("someone-elses-item", INPUT);
+
+    expect(mocks.getOwnedItemTypeName).toHaveBeenCalledWith("user-1", "someone-elses-item");
+    expect(result).toEqual({ success: false, error: "This item no longer exists." });
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("saves validated data and returns the updated item", async () => {
+    const result = await updateItem("item-1", INPUT);
+
+    expect(mocks.updateItem).toHaveBeenCalledWith("user-1", "item-1", {
+      title: "New title",
+      description: "New description",
+      content: "console.log(1);",
+      language: "javascript",
+      tags: ["react", "hooks"],
+    });
+    expect(result).toEqual({ success: true, data: UPDATED_ITEM });
+  });
+
+  it("only saves the fields the item's type has", async () => {
+    mocks.getOwnedItemTypeName.mockResolvedValue("link");
+
+    await updateItem("item-1", INPUT);
+
+    expect(mocks.updateItem).toHaveBeenCalledWith("user-1", "item-1", {
+      title: "New title",
+      description: "New description",
+      url: "https://example.com",
+      tags: ["react", "hooks"],
+    });
+  });
+
+  it("refuses an empty item id without touching the database", async () => {
+    const result = await updateItem("", INPUT);
+
+    expect(result).toEqual({ success: false, error: "This item no longer exists." });
+    expect(mocks.getOwnedItemTypeName).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the ownership check fails", async () => {
+    mocks.getOwnedItemTypeName.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await updateItem("item-1", INPUT);
+
+    expect(result).toEqual({ success: false, error: "Could not save your changes. Please try again." });
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.updateItem.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await updateItem("item-1", INPUT);
+
+    expect(result).toEqual({ success: false, error: "Could not save your changes. Please try again." });
+  });
+});
+
+describe("updateItemFromForm", () => {
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.getOwnedItemTypeName.mockResolvedValue("snippet");
+    mocks.updateItem.mockResolvedValue(UPDATED_ITEM);
+  });
+
+  function editForm(fields: Record<string, string>): FormData {
+    const formData = new FormData();
+    for (const [name, value] of Object.entries(fields)) formData.set(name, value);
+    return formData;
+  }
+
+  it("saves the posted form fields through the same validation", async () => {
+    const result = await updateItemFromForm(
+      "item-1",
+      editForm({ title: " Title ", description: "", content: "code", language: "ts", tags: "a, b, a" }),
+    );
+
+    expect(mocks.updateItem).toHaveBeenCalledWith("user-1", "item-1", {
+      title: "Title",
+      description: null,
+      content: "code",
+      language: "ts",
+      tags: ["a", "b"],
+    });
+    expect(result).toEqual({ success: true, data: UPDATED_ITEM });
+  });
+
+  it("returns field errors for an invalid form", async () => {
+    const result = await updateItemFromForm("item-1", editForm({ title: "  " }));
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.fieldErrors?.title).toEqual(["Title is required"]);
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    const result = await updateItemFromForm("item-1", editForm({ title: "Title" }));
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+  });
+});

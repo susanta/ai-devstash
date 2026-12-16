@@ -29,6 +29,7 @@ async function fetchItem(itemId: string, signal: AbortSignal): Promise<ItemDetai
 export function ItemDrawerProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [state, setState] = useState<ItemDrawerState>({ status: "loading" });
+  const [editing, setEditing] = useState(false);
   const requestRef = useRef<AbortController | null>(null);
   const itemIdRef = useRef<string | null>(null);
 
@@ -39,6 +40,7 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
     itemIdRef.current = itemId;
 
     setOpen(true);
+    setEditing(false);
     setState({ status: "loading" });
     fetchItem(itemId, controller.signal)
       .then((item) => setState({ status: "ready", item }))
@@ -55,13 +57,30 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
 
   const handleOpenChange = useCallback((nextOpen: boolean) => {
     setOpen(nextOpen);
-    if (!nextOpen) requestRef.current?.abort();
+    if (!nextOpen) {
+      requestRef.current?.abort();
+      setEditing(false);
+    }
+  }, []);
+
+  const handleSaved = useCallback((item: ItemDetail) => {
+    setState({ status: "ready", item });
+    setEditing(false);
   }, []);
 
   return (
     <ItemDrawerContext.Provider value={{ openItem }}>
       {children}
-      <ItemDrawer open={open} onOpenChange={handleOpenChange} state={state} onRetry={retry} />
+      <ItemDrawer
+        open={open}
+        onOpenChange={handleOpenChange}
+        state={state}
+        onRetry={retry}
+        editing={editing}
+        onEdit={() => setEditing(true)}
+        onCancelEdit={() => setEditing(false)}
+        onSaved={handleSaved}
+      />
     </ItemDrawerContext.Provider>
   );
 }

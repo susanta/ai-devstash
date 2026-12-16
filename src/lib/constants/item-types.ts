@@ -72,6 +72,28 @@ export const ITEM_TYPE_BORDER_COLORS: Record<string, string> = {
 /** Item types that require a Pro subscription */
 export const PRO_ITEM_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
 
+/** Types whose text content can be edited. */
+const CONTENT_TYPES: ReadonlySet<string> = new Set(["snippet", "prompt", "command", "note"]);
+/** Types that record a programming language. */
+const LANGUAGE_TYPES: ReadonlySet<string> = new Set(["snippet", "command"]);
+/** Types that store a URL. */
+const URL_TYPES: ReadonlySet<string> = new Set(["link"]);
+
+export interface ItemTypeFields {
+  content: boolean;
+  language: boolean;
+  url: boolean;
+}
+
+/** Which type-specific fields an item of this type shows in the edit form and accepts on save. */
+export function getItemTypeFields(typeName: string): ItemTypeFields {
+  return {
+    content: CONTENT_TYPES.has(typeName),
+    language: LANGUAGE_TYPES.has(typeName),
+    url: URL_TYPES.has(typeName),
+  };
+}
+
 const SYSTEM_TYPE_ORDER = Object.keys(ITEM_TYPE_ICONS);
 
 /** Display position of a system type; unknown (custom) types sort last. */
