@@ -1,26 +1,16 @@
-# Current Feature: Item Drawer
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Right-side shadcn `Sheet` drawer opens when an item card is clicked; it is the item detail view (no separate item page)
-- Works on both the dashboard (pinned + recent items) and `/items/[type]` list pages
-- Client wrapper component manages drawer state, since the pages are server components
-- Clicking a card fetches the full item from `GET /api/items/[id]` (no page navigation) and shows a skeleton while loading
-- `getItemById`-style query in `src/lib/db/items.ts`; the API route checks auth and only returns the signed-in user's item
-- Drawer shows the item details: type badge, title, description, content, tags, collections, and a details block (created, updated, language, content type)
-- Action bar: Favorite (star, yellow when active), Pin, Copy, Edit (pencil), Delete (trash, right-aligned), plus close
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/item-drawer-spec.md`; visual reference: `context/screenshots/dashboard-ui-drawer.png`
-- Display only for now: code editor, "Explain this code", tag "Add" and other item-specific extras come later
-- Card data (title, description, tags, etc.) still comes from the server components as before; only full detail (content, collections, language, etc.) is fetched on click
-- Should feel snappy
-- Dashboard data still reads the demo user while `/items/[type]` uses the session user; the API route uses the session, so dashboard items may not load for other accounts (decide how to handle when starting)
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -50,3 +40,4 @@ In Progress
 - Items List View — `/items/[type]` (`src/app/items/layout.tsx` with `AppShell`, `[type]/page.tsx`, `[type]/error.tsx` with `retry()`); slug reversed by `getItemTypeNameFromSlug` and looked up via `getItemTypeBySlug` (system + user's own types, unknown → `notFound()`); `getItemsByType` returns the signed-in user's items (session via `auth()`, not the demo user), pinned first then newest; header with `TypeIcon`, label and count; `ItemGrid` (1 col, 2 from `md`) of `ItemCard`s with a 4px type-colored left border (`ITEM_TYPE_BORDER_COLORS`), title, description, pin/favorite icons, preview, tags and date; Suspense skeletons. Follow-ups: pagination for `getItemsByType`, shared `ItemPreview` (duplicated from `PinnedItemCard`), dashboard still on the demo user. Build passes, not checked in the browser (Completed)
 - Vitest Setup — Vitest 5 (`vitest.config.mts`, Node environment, `@` alias, `clearMocks`), tests limited to server actions and utilities (`src/actions/**/*.test.ts`, `src/lib/**/*.test.ts`, no component tests); `npm test` and `npm run test:watch`; `@types/node` bumped `^20` → `^22` (Vitest 5 peer requirement); starter tests (32) for `getSafeCallbackUrl`/`isProtectedPath`, item type slug helpers, and `changePassword`/`deleteAccount` with mocked `@/auth`, Prisma and password helpers (`vi.hoisted` + top-level `vi.mock`); docs: `CLAUDE.md` commands, workflow step 4 and the commit rule in `context/ai-interaction.md` now include `npm test`, Testing section in `context/coding-standards.md` (also fixed its unclosed code fence), `test` action in the feature skill. `npm audit` still shows 3 high issues from Prisma's `effect` dependency, not from Vitest (Completed)
 - Items Grid Three Columns — `/items/[type]` grid is 1 column on mobile, 2 from `md`, 3 from `xl` (not `lg`: the sidebar leaves cards too narrow; matches the dashboard collections grid), shared `GRID_CLASSES` in `ItemGrid.tsx` for grid and skeleton; `SKELETON_CARD_COUNT` 4 → 6; no actions or utilities changed, so no new tests. Tests, lint and build pass, not checked in the browser (Completed)
+- Item Drawer — right-side shadcn `Sheet` opened by clicking item cards on the dashboard (pinned + recent) and `/items/[type]`; `ItemDrawerProvider` (in `AppShell`) holds drawer state, `ItemDrawerTrigger` wraps server-rendered cards (`role="button"`, Enter/Space); click fetches `GET /api/items/[id]` (401 signed out, 404 missing or not the user's, 500 on errors) backed by `getItemDetail(userId, itemId)` in `src/lib/db/items.ts` (`ItemDetail` in `src/types/item.ts`, ISO dates, flattened type/tags/collections); skeleton while loading, error state with retry, stale requests aborted; drawer shows type badge, title, description, content (text with language + Copy, link, or file name/size), tags, collections and created/updated/language/content type; action bar: Copy works (`copyToClipboard` in `src/lib/clipboard.ts`, toast), Favorite/Pin show state but are disabled with Edit/Delete until item editing; only http(s) URLs become links (`isSafeHttpUrl` in `src/lib/url.ts`); tests for `getItemDetail` and `isSafeHttpUrl` (48 total). Known gap: dashboard still lists the demo user's items while the API uses the session, so dashboard cards only open for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
