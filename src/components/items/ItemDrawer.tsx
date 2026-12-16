@@ -3,11 +3,12 @@
 import { Copy, Pencil, Pin, Star, Trash2, X } from "lucide-react";
 
 import { ItemDrawerBody, ItemDrawerBodySkeleton } from "@/components/items/ItemDrawerBody";
+import { ItemEditForm } from "@/components/items/ItemEditForm";
+import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ITEM_TYPE_BG_COLORS, ITEM_TYPE_ICONS, ITEM_TYPE_TEXT_COLORS } from "@/lib/constants/item-types";
 import { copyToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 import type { ItemDetail } from "@/types/item";
@@ -22,6 +23,10 @@ interface ItemDrawerProps {
   onOpenChange: (open: boolean) => void;
   state: ItemDrawerState;
   onRetry: () => void;
+  editing: boolean;
+  onEdit: () => void;
+  onCancelEdit: () => void;
+  onSaved: (item: ItemDetail) => void;
 }
 
 /** What the Copy button copies: the text content, else the URL, else the file name. */
@@ -29,24 +34,8 @@ function getCopyText(item: ItemDetail): string | null {
   return item.content ?? item.url ?? item.fileName;
 }
 
-function TypeBadge({ typeName }: { typeName: string }) {
-  const Icon = ITEM_TYPE_ICONS[typeName];
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium capitalize",
-        ITEM_TYPE_BG_COLORS[typeName] ?? "bg-muted",
-        ITEM_TYPE_TEXT_COLORS[typeName]
-      )}
-    >
-      {Icon && <Icon className="size-3.5" />}
-      {typeName}
-    </span>
-  );
-}
-
-// Favorite, Pin, Edit and Delete are display-only until item editing lands.
-function ItemActions({ item }: { item: ItemDetail | null }) {
+// Favorite, Pin and Delete are display-only until their own features land.
+function ItemActions({ item, onEdit }: { item: ItemDetail | null; onEdit: () => void }) {
   const copyText = item && getCopyText(item);
 
   return (
@@ -66,7 +55,7 @@ function ItemActions({ item }: { item: ItemDetail | null }) {
       >
         <Copy />
       </Button>
-      <Button variant="ghost" size="icon-sm" disabled aria-label="Edit">
+      <Button variant="ghost" size="icon-sm" disabled={!item} aria-label="Edit" onClick={onEdit}>
         <Pencil />
       </Button>
       <Button variant="ghost" size="icon-sm" disabled aria-label="Delete">
@@ -92,7 +81,16 @@ function ItemDrawerError({ message, onRetry }: { message: string; onRetry: () =>
   );
 }
 
-export function ItemDrawer({ open, onOpenChange, state, onRetry }: ItemDrawerProps) {
+export function ItemDrawer({
+  open,
+  onOpenChange,
+  state,
+  onRetry,
+  editing,
+  onEdit,
+  onCancelEdit,
+  onSaved,
+}: ItemDrawerProps) {
   const item = state.status === "ready" ? state.item : null;
 
   return (
@@ -102,15 +100,21 @@ export function ItemDrawer({ open, onOpenChange, state, onRetry }: ItemDrawerPro
         showCloseButton={false}
         className="gap-0 data-[side=right]:w-full data-[side=right]:sm:max-w-xl"
       >
-        <div className="flex items-center justify-between gap-3 border-b px-6 py-3">
-          {item ? <TypeBadge typeName={item.typeName} /> : <Skeleton className="h-6 w-20" />}
-          <ItemActions item={item} />
-        </div>
-        <div className="flex-1 overflow-y-auto">
-          {state.status === "loading" && <ItemDrawerBodySkeleton />}
-          {state.status === "error" && <ItemDrawerError message={state.message} onRetry={onRetry} />}
-          {state.status === "ready" && <ItemDrawerBody item={state.item} />}
-        </div>
+        {item && editing ? (
+          <ItemEditForm key={item.id} item={item} onCancel={onCancelEdit} onSaved={onSaved} />
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3 border-b px-6 py-3">
+              {item ? <ItemTypeBadge typeName={item.typeName} /> : <Skeleton className="h-6 w-20" />}
+              <ItemActions item={item} onEdit={onEdit} />
+            </div>
+            <div className="flex-1 overflow-y-auto">
+              {state.status === "loading" && <ItemDrawerBodySkeleton />}
+              {state.status === "error" && <ItemDrawerError message={state.message} onRetry={onRetry} />}
+              {state.status === "ready" && <ItemDrawerBody item={state.item} />}
+            </div>
+          </>
+        )}
       </SheetContent>
     </Sheet>
   );

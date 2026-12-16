@@ -98,6 +98,46 @@ function DetailRow({ label, children }: { label: string; children: ReactNode }) 
   );
 }
 
+export function ItemCollectionsSection({ collections }: { collections: ItemDetail["collections"] }) {
+  return (
+    <DrawerSection title="Collections">
+      {collections.length === 0 ? (
+        <p className="text-muted-foreground">Not in any collection.</p>
+      ) : (
+        <ul className="flex flex-wrap gap-2">
+          {collections.map((collection) => (
+            <li
+              key={collection.id}
+              className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs"
+            >
+              <Folder className="size-3.5 text-muted-foreground" />
+              {collection.name}
+            </li>
+          ))}
+        </ul>
+      )}
+    </DrawerSection>
+  );
+}
+
+/** Dates and type info; `showLanguage` is off in edit mode, where language is an input. */
+export function ItemDetailsList({ item, showLanguage = true }: { item: ItemDetail; showLanguage?: boolean }) {
+  return (
+    <dl className="space-y-3 rounded-lg border p-4">
+      <DetailRow label="Created">{DATE_FORMAT.format(new Date(item.createdAt))}</DetailRow>
+      <DetailRow label="Updated">{DATE_FORMAT.format(new Date(item.updatedAt))}</DetailRow>
+      {showLanguage && item.language && (
+        <DetailRow label="Language">
+          <span className="font-mono text-xs">{item.language}</span>
+        </DetailRow>
+      )}
+      <DetailRow label="Content type">
+        <span className="font-mono text-xs">{item.contentType}</span>
+      </DetailRow>
+    </dl>
+  );
+}
+
 export function ItemDrawerBody({ item }: { item: ItemDetail }) {
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -114,36 +154,8 @@ export function ItemDrawerBody({ item }: { item: ItemDetail }) {
         </DrawerSection>
       )}
 
-      <DrawerSection title="Collections">
-        {item.collections.length === 0 ? (
-          <p className="text-muted-foreground">Not in any collection.</p>
-        ) : (
-          <ul className="flex flex-wrap gap-2">
-            {item.collections.map((collection) => (
-              <li
-                key={collection.id}
-                className="flex items-center gap-1.5 rounded-md bg-muted px-2 py-1 text-xs"
-              >
-                <Folder className="size-3.5 text-muted-foreground" />
-                {collection.name}
-              </li>
-            ))}
-          </ul>
-        )}
-      </DrawerSection>
-
-      <dl className="space-y-3 rounded-lg border p-4">
-        <DetailRow label="Created">{DATE_FORMAT.format(new Date(item.createdAt))}</DetailRow>
-        <DetailRow label="Updated">{DATE_FORMAT.format(new Date(item.updatedAt))}</DetailRow>
-        {item.language && (
-          <DetailRow label="Language">
-            <span className="font-mono text-xs">{item.language}</span>
-          </DetailRow>
-        )}
-        <DetailRow label="Content type">
-          <span className="font-mono text-xs">{item.contentType}</span>
-        </DetailRow>
-      </dl>
+      <ItemCollectionsSection collections={item.collections} />
+      <ItemDetailsList item={item} />
     </div>
   );
 }

@@ -1,0 +1,127 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  formDataToUpdateItemInput,
+  ITEM_MAX_TAGS,
+  ITEM_TAG_MAX_LENGTH,
+  ITEM_TITLE_MAX_LENGTH,
+  parseTagsInput,
+  updateItemSchema,
+  type UpdateItemInput,
+} from "@/lib/validations/items";
+
+const VALID_INPUT: UpdateItemInput = {
+  title: "useDebounce hook",
+  description: "Debounce a value",
+  content: "const x = 1;",
+  language: "typescript",
+  url: null,
+  tags: ["react", "hooks"],
+};
+
+function parse(overrides: Partial<UpdateItemInput>) {
+  return updateItemSchema.safeParse({ ...VALID_INPUT, ...overrides });
+}
+
+function fieldErrors(overrides: Partial<UpdateItemInput>) {
+  const result = parse(overrides);
+  if (result.success) throw new Error("Expected validation to fail");
+  return result.error.issues.map((issue) => issue.path[0]);
+}
+
+describe("updateItemSchema", () => {
+  it("accepts a valid payload", () => {
+    expect(parse({}).data).toEqual(VALID_INPUT);
+  });
+
+  it("trims the title and rejects a blank one", () => {
+    expect(parse({ title: "  Title  " }).data?.title).toBe("Title");
+    expect(fieldErrors({ title: "   " })).toEqual(["title"]);
+  });
+
+  it("rejects a title over the length limit", () => {
+    expect(fieldErrors({ title: "a".repeat(ITEM_TITLE_MAX_LENGTH + 1) })).toEqual(["title"]);
+  });
+
+  it("turns blank or missing optional fields into null", () => {
+    const result = parse({ description: "   ", content: " \n ", language: "", url: undefined });
+    expect(result.data).toMatchObject({ description: null, content: null, language: null, url: null });
+  });
+
+  it("keeps content whitespace so code indentation survives", () => {
+    expect(parse({ content: "  indented\n" }).data?.content).toBe("  indented\n");
+  });
+
+  it("accepts http(s) URLs and trims them", () => {
+    expect(parse({ url: " https://example.com/a " }).data?.url).toBe("https://example.com/a");
+  });
+
+  it.each(["javascript:alert(1)", "example.com", "ftp://example.com"])("rejects the URL %j", (url) => {
+    expect(fieldErrors({ url })).toEqual(["url"]);
+  });
+
+  it("trims tags and removes repeats, keeping letter case", () => {
+    expect(parse({ tags: [" react ", "react", "React"] }).data?.tags).toEqual(["react", "React"]);
+  });
+
+  it("rejects empty, too long or too many tags", () => {
+    expect(fieldErrors({ tags: ["  "] })).toEqual(["tags"]);
+    expect(fieldErrors({ tags: ["a".repeat(ITEM_TAG_MAX_LENGTH + 1)] })).toEqual(["tags"]);
+    expect(fieldErrors({ tags: Array.from({ length: ITEM_MAX_TAGS + 1 }, (_, i) => `t${i}`) })).toEqual([
+      "tags",
+    ]);
+  });
+});
+
+describe("formDataToUpdateItemInput", () => {
+  it("reads every field and parses the tags text", () => {
+    const formData = new FormData();
+    formData.set("title", "Title");
+    formData.set("description", "Description");
+    formData.set("content", "code");
+    formData.set("language", "ts");
+    formData.set("url", "https://example.com");
+    formData.set("tags", "react, hooks, react");
+
+    expect(formDataToUpdateItemInput(formData)).toEqual({
+      title: "Title",
+      description: "Description",
+      content: "code",
+      language: "ts",
+      url: "https://example.com",
+      tags: ["react", "hooks"],
+    });
+  });
+
+  it("returns null for fields the form didn't render and an empty title when missing", () => {
+    expect(formDataToUpdateItemInput(new FormData())).toEqual({
+      title: "",
+      description: null,
+      content: null,
+      language: null,
+      url: null,
+      tags: [],
+    });
+  });
+
+  it("ignores file values posted in place of text", () => {
+    const formData = new FormData();
+    formData.set("title", new Blob(["x"]));
+
+    expect(formDataToUpdateItemInput(formData).title).toBe("");
+  });
+});
+
+describe("parseTagsInput", () => {
+  it("splits on commas, trims and drops blanks", () => {
+    expect(parseTagsInput(" react, hooks ,, performance ,")).toEqual(["react", "hooks", "performance"]);
+  });
+
+  it("removes repeated tags", () => {
+    expect(parseTagsInput("react, react, hooks")).toEqual(["react", "hooks"]);
+  });
+
+  it("returns an empty list for blank input", () => {
+    expect(parseTagsInput("  ")).toEqual([]);
+  });
+});

@@ -1,0 +1,89 @@
+import { z } from "zod";
+
+import { isSafeHttpUrl } from "@/lib/url";
+
+export const ITEM_TITLE_MAX_LENGTH = 200;
+export const ITEM_DESCRIPTION_MAX_LENGTH = 2_000;
+export const ITEM_CONTENT_MAX_LENGTH = 100_000;
+export const ITEM_LANGUAGE_MAX_LENGTH = 50;
+export const ITEM_URL_MAX_LENGTH = 2_048;
+export const ITEM_TAG_MAX_LENGTH = 50;
+export const ITEM_MAX_TAGS = 20;
+
+/** Trimmed optional text; blank becomes null. */
+function optionalTrimmedText(max: number, label: string) {
+  return z
+    .string()
+    .trim()
+    .max(max, `${label} must be at most ${max} characters`)
+    .nullish()
+    .transform((value) => value || null);
+}
+
+/** Removes repeated tags, keeping the first spelling. Case is kept, so "React" and "react" differ. */
+function dedupe(tags: string[]): string[] {
+  return [...new Set(tags)];
+}
+
+export const updateItemSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "Title is required")
+    .max(ITEM_TITLE_MAX_LENGTH, `Title must be at most ${ITEM_TITLE_MAX_LENGTH} characters`),
+  description: optionalTrimmedText(ITEM_DESCRIPTION_MAX_LENGTH, "Description"),
+  // Content isn't trimmed: leading indentation matters in code. Whitespace-only becomes null.
+  content: z
+    .string()
+    .max(ITEM_CONTENT_MAX_LENGTH, `Content must be at most ${ITEM_CONTENT_MAX_LENGTH} characters`)
+    .nullish()
+    .transform((value) => (value?.trim() ? value : null)),
+  language: optionalTrimmedText(ITEM_LANGUAGE_MAX_LENGTH, "Language"),
+  url: optionalTrimmedText(ITEM_URL_MAX_LENGTH, "URL").refine(
+    (value) => value === null || isSafeHttpUrl(value),
+    "Enter a valid http:// or https:// URL",
+  ),
+  tags: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(1, "Tags can't be empty")
+        .max(ITEM_TAG_MAX_LENGTH, `Tags must be at most ${ITEM_TAG_MAX_LENGTH} characters`),
+    )
+    .max(ITEM_MAX_TAGS, `Use at most ${ITEM_MAX_TAGS} tags`)
+    .transform(dedupe),
+});
+
+export type UpdateItemInput = z.input<typeof updateItemSchema>;
+export type UpdateItemData = z.output<typeof updateItemSchema>;
+
+function formText(formData: FormData, name: string): string | null {
+  const value = formData.get(name);
+  return typeof value === "string" ? value : null;
+}
+
+/**
+ * Reads the item edit form. Fields the form didn't render (e.g. `url` on a snippet) come back
+ * null; the schema still validates everything, and the action drops fields the type doesn't have.
+ */
+export function formDataToUpdateItemInput(formData: FormData): UpdateItemInput {
+  return {
+    title: formText(formData, "title") ?? "",
+    description: formText(formData, "description"),
+    content: formText(formData, "content"),
+    language: formText(formData, "language"),
+    url: formText(formData, "url"),
+    tags: parseTagsInput(formText(formData, "tags") ?? ""),
+  };
+}
+
+/** Turns the comma-separated tags field into a tag list: trimmed, no blanks, no repeats. */
+export function parseTagsInput(input: string): string[] {
+  return dedupe(
+    input
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter(Boolean),
+  );
+}
