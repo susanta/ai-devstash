@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { ItemDrawerProvider } from "@/components/items/ItemDrawerProvider";
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { TopBar } from "@/components/layout/TopBar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -8,11 +9,13 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider className="flex-col">
-      <TopBar />
-      <div className="flex flex-1">
-        <AppSidebar />
-        <SidebarInset className="p-8">{children}</SidebarInset>
-      </div>
+      <ItemDrawerProvider>
+        <TopBar />
+        <div className="flex flex-1">
+          <AppSidebar />
+          <SidebarInset className="p-8">{children}</SidebarInset>
+        </div>
+      </ItemDrawerProvider>
     </SidebarProvider>
   );
 }

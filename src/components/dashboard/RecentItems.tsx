@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SectionHeader } from "@/components/dashboard/SectionHeader";
 import { TagList } from "@/components/dashboard/TagList";
 import { TypeIcon } from "@/components/dashboard/TypeIcon";
+import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { ITEM_TYPE_RING_COLORS } from "@/lib/constants/item-types";
 import { formatShortDate } from "@/lib/dashboard";
 import { cn } from "@/lib/utils";
@@ -16,24 +17,26 @@ interface RecentItemsProps {
 function RecentItemCard({ item }: { item: DashboardItem }) {
   return (
     <li>
-      <Card
-        className={cn(
-          "flex-row items-center gap-3 px-4 py-3 transition-shadow",
-          ITEM_TYPE_RING_COLORS[item.typeName]
-        )}
-      >
-        <TypeIcon typeName={item.typeName} size="md" />
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium">{item.title}</p>
-          <p className="truncate text-xs text-muted-foreground">{item.description}</p>
-        </div>
-        <div className="hidden md:block">
-          <TagList tags={item.tags} />
-        </div>
-        <span className="w-14 shrink-0 text-right text-xs text-muted-foreground">
-          {formatShortDate(item.updatedAt)}
-        </span>
-      </Card>
+      <ItemDrawerTrigger itemId={item.id}>
+        <Card
+          className={cn(
+            "flex-row items-center gap-3 px-4 py-3 transition-shadow",
+            ITEM_TYPE_RING_COLORS[item.typeName]
+          )}
+        >
+          <TypeIcon typeName={item.typeName} size="md" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-medium">{item.title}</p>
+            <p className="truncate text-xs text-muted-foreground">{item.description}</p>
+          </div>
+          <div className="hidden md:block">
+            <TagList tags={item.tags} />
+          </div>
+          <span className="w-14 shrink-0 text-right text-xs text-muted-foreground">
+            {formatShortDate(item.updatedAt)}
+          </span>
+        </Card>
+      </ItemDrawerTrigger>
     </li>
   );
 }

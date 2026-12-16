@@ -2,6 +2,7 @@ import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
 import { getItemTypeNameFromSlug, getSystemTypeOrder } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
+import type { ItemDetail } from "@/types/item";
 
 export interface ItemStats {
   totalItems: number;
@@ -132,6 +133,45 @@ export const getItemsByType = cache(
     return items.map(toDashboardItem);
   },
 );
+
+/** One of the user's items with everything the item drawer shows; null if missing or not theirs. */
+export async function getItemDetail(userId: string, itemId: string): Promise<ItemDetail | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      contentType: true,
+      content: true,
+      url: true,
+      fileName: true,
+      fileSize: true,
+      language: true,
+      isFavorite: true,
+      isPinned: true,
+      createdAt: true,
+      updatedAt: true,
+      itemType: { select: { name: true } },
+      tags: { select: { name: true }, orderBy: { name: "asc" } },
+      collections: {
+        select: { collection: { select: { id: true, name: true } } },
+        orderBy: { collection: { name: "asc" } },
+      },
+    },
+  });
+  if (!item) return null;
+
+  const { itemType, tags, collections, createdAt, updatedAt, ...rest } = item;
+  return {
+    ...rest,
+    createdAt: createdAt.toISOString(),
+    updatedAt: updatedAt.toISOString(),
+    typeName: itemType.name,
+    tags: tags.map((tag) => tag.name),
+    collections: collections.map(({ collection }) => collection),
+  };
+}
 
 export const getRecentItems = cache(
   async (userId: string, limit: number): Promise<DashboardItem[]> => {
