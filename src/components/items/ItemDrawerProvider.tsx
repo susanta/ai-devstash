@@ -1,0 +1,67 @@
+"use client";
+
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
+
+import { ItemDrawer, type ItemDrawerState } from "@/components/items/ItemDrawer";
+import type { ItemDetail } from "@/types/item";
+
+interface ItemDrawerContextValue {
+  openItem: (itemId: string) => void;
+}
+
+const ItemDrawerContext = createContext<ItemDrawerContextValue | null>(null);
+
+export function useItemDrawer(): ItemDrawerContextValue {
+  const context = useContext(ItemDrawerContext);
+  if (!context) throw new Error("useItemDrawer must be used inside ItemDrawerProvider");
+  return context;
+}
+
+async function fetchItem(itemId: string, signal: AbortSignal): Promise<ItemDetail> {
+  const response = await fetch(`/api/items/${encodeURIComponent(itemId)}`, { signal });
+  if (!response.ok) {
+    throw new Error(response.status === 404 ? "This item no longer exists." : "Couldn't load this item.");
+  }
+  return response.json();
+}
+
+/** Holds the item drawer's state so server-rendered item cards can open it by id. */
+export function ItemDrawerProvider({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const [state, setState] = useState<ItemDrawerState>({ status: "loading" });
+  const requestRef = useRef<AbortController | null>(null);
+  const itemIdRef = useRef<string | null>(null);
+
+  const openItem = useCallback((itemId: string) => {
+    requestRef.current?.abort();
+    const controller = new AbortController();
+    requestRef.current = controller;
+    itemIdRef.current = itemId;
+
+    setOpen(true);
+    setState({ status: "loading" });
+    fetchItem(itemId, controller.signal)
+      .then((item) => setState({ status: "ready", item }))
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) return;
+        const message = error instanceof Error ? error.message : "Couldn't load this item.";
+        setState({ status: "error", message });
+      });
+  }, []);
+
+  const retry = useCallback(() => {
+    if (itemIdRef.current) openItem(itemIdRef.current);
+  }, [openItem]);
+
+  const handleOpenChange = useCallback((nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) requestRef.current?.abort();
+  }, []);
+
+  return (
+    <ItemDrawerContext.Provider value={{ openItem }}>
+      {children}
+      <ItemDrawer open={open} onOpenChange={handleOpenChange} state={state} onRetry={retry} />
+    </ItemDrawerContext.Provider>
+  );
+}
