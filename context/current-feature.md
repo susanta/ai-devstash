@@ -1,31 +1,16 @@
-# Current Feature: Delete Items
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- The Delete button in the item drawer's action bar is enabled (it is disabled today)
-- Clicking Delete opens a shadcn `AlertDialog` confirmation naming the item title, with Cancel and a destructive Delete action
-- Confirming calls a `deleteItem(itemId)` server action in `src/actions/items.ts`:
-  - `auth()` check, returns an error when signed out
-  - Validates the id
-  - Deletes only an item owned by the signed-in user (missing or not owned → "Item not found", no detail leaked)
-  - Returns `{ success, data, error }` like the other actions; try/catch with a generic error
-- On success: toast ("Item deleted"), the drawer closes, and `router.refresh()` updates the dashboard, `/items/[type]` lists, sidebar counts and stats
-- On failure: error toast, dialog and drawer stay open
-- Confirm button disabled and shows a pending state while deleting; dialog can't fire twice
-- Unit tests for `deleteItem`: signed out, invalid id, not found / not owned, success, database error
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- `alert-dialog` is already installed (used by the profile danger zone); reuse the same pattern
-- Delete query goes in `src/lib/db/items.ts` (e.g. `deleteItem(userId, itemId)` using `deleteMany` scoped by `userId`, or ownership check then delete); `ItemCollection` rows cascade, tags are many-to-many so the item's tag links go away with it
-- Tags left without items are not cleaned up (same as edit mode); no file/R2 cleanup yet since uploads don't exist
-- Delete only from the drawer (no delete on cards, no bulk delete)
-- Favorite and Pin stay disabled (separate features)
-- Known gap still applies: dashboard lists the demo user's items, so dashboard deletes only work for the demo account
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -57,3 +42,4 @@ In Progress
 - Items Grid Three Columns — `/items/[type]` grid is 1 column on mobile, 2 from `md`, 3 from `xl` (not `lg`: the sidebar leaves cards too narrow; matches the dashboard collections grid), shared `GRID_CLASSES` in `ItemGrid.tsx` for grid and skeleton; `SKELETON_CARD_COUNT` 4 → 6; no actions or utilities changed, so no new tests. Tests, lint and build pass, not checked in the browser (Completed)
 - Item Drawer — right-side shadcn `Sheet` opened by clicking item cards on the dashboard (pinned + recent) and `/items/[type]`; `ItemDrawerProvider` (in `AppShell`) holds drawer state, `ItemDrawerTrigger` wraps server-rendered cards (`role="button"`, Enter/Space); click fetches `GET /api/items/[id]` (401 signed out, 404 missing or not the user's, 500 on errors) backed by `getItemDetail(userId, itemId)` in `src/lib/db/items.ts` (`ItemDetail` in `src/types/item.ts`, ISO dates, flattened type/tags/collections); skeleton while loading, error state with retry, stale requests aborted; drawer shows type badge, title, description, content (text with language + Copy, link, or file name/size), tags, collections and created/updated/language/content type; action bar: Copy works (`copyToClipboard` in `src/lib/clipboard.ts`, toast), Favorite/Pin show state but are disabled with Edit/Delete until item editing; only http(s) URLs become links (`isSafeHttpUrl` in `src/lib/url.ts`); tests for `getItemDetail` and `isSafeHttpUrl` (48 total). Known gap: dashboard still lists the demo user's items while the API uses the session, so dashboard cards only open for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
 - Item Drawer Edit Mode — Edit button switches the open drawer to an inline `ItemEditForm` (Save/Cancel replace the action bar; Cancel discards); controlled inputs posted with `<form action>` + `useActionState` to the `updateItemFromForm(itemId, formData)` server action, which reads the form via `formDataToUpdateItemInput` and calls `updateItem(itemId, data)` in `src/actions/items.ts` (`auth()`, Zod `updateItemSchema` in `src/lib/validations/items.ts`, ownership via `getOwnedItemTypeName`, keeps only the type's fields via `getItemTypeFields`, `{ success, data, error, fieldErrors }`); `updateItem` query clears tags then connect-or-creates them in a transaction and returns the updated `ItemDetail` (shared `itemDetailSelect`/`toItemDetail`); title/description/tags for all types, content (snippet, prompt, command, note), language (snippet, command), URL (link); type, collections and dates shown read-only; success toast, back to view mode, `router.refresh()`; Save disabled while the title is empty, inputs read-only while saving; tags deduped with case kept, http(s) URLs only, limits title 200 / description 2,000 / content 100,000 / language 50 / URL 2,048 / tag 50 / 20 tags; shadcn `textarea` added, `ItemTypeBadge` extracted; 89 tests. Favorite, Pin and Delete still disabled; tags left without items aren't cleaned up; dashboard editing only works for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
+- Delete Items — drawer Delete button enabled, opens a shadcn `AlertDialog` (`DeleteItemDialog` in `src/components/items/`) naming the item, with Cancel and a destructive Delete; `deleteItem(itemId)` server action in `src/actions/items.ts` (`auth()`, empty id refused, `{ success, data, error }`, generic error on failure) calls `deleteItem(userId, itemId)` in `src/lib/db/items.ts`, an owner-scoped `deleteMany` (ownership check and delete in one query; missing or not owned → "This item no longer exists."; collection and tag links removed with the item); success toast "Item deleted", dialog and drawer close, `router.refresh()`; on error a toast and the dialog stays open; buttons disabled with "Deleting..." while pending; 97 tests. Known gaps: deleting an item already deleted elsewhere leaves the dialog open without refreshing; tags left without items aren't cleaned up; dashboard deletes only work for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
