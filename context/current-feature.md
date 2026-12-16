@@ -1,33 +1,16 @@
-# Current Feature: Item Create
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- The "New item" button in the top bar (`src/components/layout/TopBar.tsx`, display-only today) opens a shadcn `Dialog` modal
-- Type selector with the 5 free types: snippet, prompt, command, note, link (no file/image)
-- Fields change with the selected type:
-  - All types: title (required), description, tags
-  - snippet/command: content, language
-  - prompt/note: content
-  - link: URL (required)
-- Server action `createItem` in `src/actions/items.ts`: `auth()` check, Zod validation, only the selected type's fields kept, `{ success, data, error, fieldErrors }`, try/catch with a generic error
-- Query function `createItem` in `src/lib/db/items.ts`: creates the item for the signed-in user with the system type's id, the right `contentType` (TEXT or URL) and connect-or-create tags
-- On success: toast, modal closes, `router.refresh()` so lists, sidebar counts and stats update
-- Unit tests for the `createItem` action (signed out, invalid input, unknown/disallowed type, link without URL, success, database error) and the query
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/item-create-spec.md`
-- Reuse from edit mode where it fits: the field rules in `updateItemSchema` (`src/lib/validations/items.ts`; limits title 200 / description 2,000 / content 100,000 / language 50 / URL 2,048 / tag 50 / 20 tags, http(s) URLs only, tags deduped), `getItemTypeFields` for which fields a type has, tag connect-or-create from `updateItem`
-- Validate with Zod on the client too, before creating the item: run the same `createItemSchema` in the dialog on submit (like `/register` does), show field errors inline and don't call the server action if it fails; the server action still validates again
-- The type is checked on the server too: only these 5 system types are accepted, so a request can't create file/image items
-- URL is required for links only; content stays optional
-- shadcn `dialog` (and a `select` if used for the type picker) still need to be added
-- Not in scope: adding to collections, file/image uploads, custom types, free-tier item limits
-- Known gap still applies: the dashboard lists the demo user's items, so new items from other accounts show on `/items/[type]` but not on the dashboard
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -60,3 +43,4 @@ In Progress
 - Item Drawer — right-side shadcn `Sheet` opened by clicking item cards on the dashboard (pinned + recent) and `/items/[type]`; `ItemDrawerProvider` (in `AppShell`) holds drawer state, `ItemDrawerTrigger` wraps server-rendered cards (`role="button"`, Enter/Space); click fetches `GET /api/items/[id]` (401 signed out, 404 missing or not the user's, 500 on errors) backed by `getItemDetail(userId, itemId)` in `src/lib/db/items.ts` (`ItemDetail` in `src/types/item.ts`, ISO dates, flattened type/tags/collections); skeleton while loading, error state with retry, stale requests aborted; drawer shows type badge, title, description, content (text with language + Copy, link, or file name/size), tags, collections and created/updated/language/content type; action bar: Copy works (`copyToClipboard` in `src/lib/clipboard.ts`, toast), Favorite/Pin show state but are disabled with Edit/Delete until item editing; only http(s) URLs become links (`isSafeHttpUrl` in `src/lib/url.ts`); tests for `getItemDetail` and `isSafeHttpUrl` (48 total). Known gap: dashboard still lists the demo user's items while the API uses the session, so dashboard cards only open for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
 - Item Drawer Edit Mode — Edit button switches the open drawer to an inline `ItemEditForm` (Save/Cancel replace the action bar; Cancel discards); controlled inputs posted with `<form action>` + `useActionState` to the `updateItemFromForm(itemId, formData)` server action, which reads the form via `formDataToUpdateItemInput` and calls `updateItem(itemId, data)` in `src/actions/items.ts` (`auth()`, Zod `updateItemSchema` in `src/lib/validations/items.ts`, ownership via `getOwnedItemTypeName`, keeps only the type's fields via `getItemTypeFields`, `{ success, data, error, fieldErrors }`); `updateItem` query clears tags then connect-or-creates them in a transaction and returns the updated `ItemDetail` (shared `itemDetailSelect`/`toItemDetail`); title/description/tags for all types, content (snippet, prompt, command, note), language (snippet, command), URL (link); type, collections and dates shown read-only; success toast, back to view mode, `router.refresh()`; Save disabled while the title is empty, inputs read-only while saving; tags deduped with case kept, http(s) URLs only, limits title 200 / description 2,000 / content 100,000 / language 50 / URL 2,048 / tag 50 / 20 tags; shadcn `textarea` added, `ItemTypeBadge` extracted; 89 tests. Favorite, Pin and Delete still disabled; tags left without items aren't cleaned up; dashboard editing only works for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
 - Delete Items — drawer Delete button enabled, opens a shadcn `AlertDialog` (`DeleteItemDialog` in `src/components/items/`) naming the item, with Cancel and a destructive Delete; `deleteItem(itemId)` server action in `src/actions/items.ts` (`auth()`, empty id refused, `{ success, data, error }`, generic error on failure) calls `deleteItem(userId, itemId)` in `src/lib/db/items.ts`, an owner-scoped `deleteMany` (ownership check and delete in one query; missing or not owned → "This item no longer exists."; collection and tag links removed with the item); success toast "Item deleted", dialog and drawer close, `router.refresh()`; on error a toast and the dialog stays open; buttons disabled with "Deleting..." while pending; 97 tests. Known gaps: deleting an item already deleted elsewhere leaves the dialog open without refreshing; tags left without items aren't cleaned up; dashboard deletes only work for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
+- Item Create — top bar "New item" opens a shadcn `Dialog` (`NewItemDialog` in `src/components/items/`) with a button-group type picker for the 5 creatable types (`CREATABLE_ITEM_TYPES` in `src/lib/constants/item-types.ts`: snippet, prompt, command, note, link); fields follow `getItemTypeFields` (title/description/tags for all, content for text types, language for snippet/command, required URL for link); `createItemSchema` in `src/lib/validations/items.ts` extends the edit rules with `typeName` (enum) and "URL is required" for links, run in the dialog before submit (inline field errors, nothing sent on failure) and again in the `createItem(input)` server action in `src/actions/items.ts` (`auth()`, keeps only the type's fields, `{ success, data, error, fieldErrors }`, generic error); `createItem(userId, data)` query in `src/lib/db/items.ts` looks up the system type, sets TEXT/URL `contentType`, connect-or-creates tags, returns `ItemDetail`; success toast "Item created", dialog closes and resets, `router.refresh()`; fields read-only and dialog can't close while saving; shared `ItemFormField` extracted from `ItemEditForm`; shadcn `dialog` added; spec in `context/features/item-create-spec.md`; 120 tests. Not in scope: collections, file/image uploads, custom types, free-tier limits; new items from non-demo accounts don't show on the dashboard. Tests, lint and build pass, not checked in the browser (Completed)
