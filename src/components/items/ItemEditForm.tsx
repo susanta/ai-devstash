@@ -1,15 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useId, useState, type ReactNode } from "react";
+import { useActionState, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { updateItemFromForm, type UpdateItemFieldErrors, type UpdateItemResult } from "@/actions/items";
 import { ItemCollectionsSection, ItemDetailsList } from "@/components/items/ItemDrawerBody";
+import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { getItemTypeFields } from "@/lib/constants/item-types";
@@ -42,30 +42,6 @@ function toFormValues(item: ItemDetail): FormValues {
     url: item.url ?? "",
     tags: item.tags.join(", "),
   };
-}
-
-interface FieldProps {
-  id: string;
-  label: string;
-  errors?: string[];
-  hint?: string;
-  children: ReactNode;
-}
-
-function Field({ id, label, errors, hint, children }: FieldProps) {
-  return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
-      {children}
-      {errors?.length ? (
-        <p id={`${id}-error`} className="text-xs text-destructive">
-          {errors[0]}
-        </p>
-      ) : (
-        hint && <p className="text-xs text-muted-foreground">{hint}</p>
-      )}
-    </div>
-  );
 }
 
 /** Inline edit mode of the item drawer: its own header (Save/Cancel) and form fields. */

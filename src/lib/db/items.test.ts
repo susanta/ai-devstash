@@ -5,7 +5,8 @@ const mocks = vi.hoisted(() => {
   return {
     tx,
     prisma: {
-      item: { findFirst: vi.fn(), deleteMany: vi.fn() },
+      item: { findFirst: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+      itemType: { findFirst: vi.fn() },
       $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
     },
   };
@@ -13,7 +14,7 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
-import { deleteItem, getItemDetail, getOwnedItemTypeName, updateItem } from "@/lib/db/items";
+import { createItem, deleteItem, getItemDetail, getOwnedItemTypeName, updateItem } from "@/lib/db/items";
 
 const ITEM_ROW = {
   id: "item-1",
@@ -166,6 +167,66 @@ describe("updateItem", () => {
     mocks.tx.item.update.mockRejectedValue(new Error("Record not found"));
 
     await expect(updateItem("user-1", "item-1", UPDATE)).rejects.toThrow("Record not found");
+  });
+});
+
+describe("createItem", () => {
+  const CREATE = {
+    typeName: "snippet",
+    title: "New title",
+    description: null,
+    content: "code",
+    language: "ts",
+    tags: ["react"],
+  };
+
+  beforeEach(() => {
+    mocks.prisma.itemType.findFirst.mockResolvedValue({ id: "type-snippet" });
+    mocks.prisma.item.create.mockResolvedValue({ ...ITEM_ROW, title: "New title" });
+  });
+
+  it("looks up the system type and creates a text item for the user with its tags", async () => {
+    await createItem("user-1", CREATE);
+
+    expect(mocks.prisma.itemType.findFirst).toHaveBeenCalledWith({
+      where: { name: "snippet", isSystem: true, userId: null },
+      select: { id: true },
+    });
+    expect(mocks.prisma.item.create.mock.calls[0][0]).toMatchObject({
+      data: {
+        title: "New title",
+        description: null,
+        content: "code",
+        language: "ts",
+        contentType: "TEXT",
+        userId: "user-1",
+        itemTypeId: "type-snippet",
+        tags: { connectOrCreate: [{ where: { name: "react" }, create: { name: "react" } }] },
+      },
+    });
+  });
+
+  it("stores links as URL content", async () => {
+    await createItem("user-1", { typeName: "link", title: "Docs", description: null, url: "https://a.dev", tags: [] });
+
+    expect(mocks.prisma.item.create.mock.calls[0][0].data).toMatchObject({
+      contentType: "URL",
+      url: "https://a.dev",
+    });
+  });
+
+  it("returns the created item in the drawer's shape", async () => {
+    const item = await createItem("user-1", CREATE);
+
+    expect(item.title).toBe("New title");
+    expect(item.updatedAt).toBe("2026-03-01T08:30:00.000Z");
+  });
+
+  it("throws without creating anything when the system type is missing", async () => {
+    mocks.prisma.itemType.findFirst.mockResolvedValue(null);
+
+    await expect(createItem("user-1", CREATE)).rejects.toThrow('System item type "snippet" not found');
+    expect(mocks.prisma.item.create).not.toHaveBeenCalled();
   });
 });
 

@@ -1,12 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  createItemSchema,
   formDataToUpdateItemInput,
   ITEM_MAX_TAGS,
   ITEM_TAG_MAX_LENGTH,
   ITEM_TITLE_MAX_LENGTH,
   parseTagsInput,
   updateItemSchema,
+  type CreateItemInput,
   type UpdateItemInput,
 } from "@/lib/validations/items";
 
@@ -69,6 +71,43 @@ describe("updateItemSchema", () => {
     expect(fieldErrors({ tags: ["a".repeat(ITEM_TAG_MAX_LENGTH + 1)] })).toEqual(["tags"]);
     expect(fieldErrors({ tags: Array.from({ length: ITEM_MAX_TAGS + 1 }, (_, i) => `t${i}`) })).toEqual([
       "tags",
+    ]);
+  });
+});
+
+describe("createItemSchema", () => {
+  const CREATE_INPUT: CreateItemInput = { typeName: "snippet", ...VALID_INPUT };
+
+  function createErrors(overrides: Partial<CreateItemInput>) {
+    const result = createItemSchema.safeParse({ ...CREATE_INPUT, ...overrides });
+    if (result.success) throw new Error("Expected validation to fail");
+    return result.error.issues.map((issue) => [issue.path[0], issue.message]);
+  }
+
+  it.each(["snippet", "prompt", "command", "note"] as const)("accepts a %s without a URL", (typeName) => {
+    expect(createItemSchema.safeParse({ ...CREATE_INPUT, typeName }).success).toBe(true);
+  });
+
+  it("accepts a link with an http(s) URL", () => {
+    const result = createItemSchema.safeParse({ ...CREATE_INPUT, typeName: "link", url: " https://example.com " });
+    expect(result.data?.url).toBe("https://example.com");
+  });
+
+  it.each(["file", "image", "custom"])("rejects the %s type", (typeName) => {
+    expect(createErrors({ typeName } as unknown as Partial<CreateItemInput>)).toEqual([
+      ["typeName", "Choose an item type"],
+    ]);
+  });
+
+  it("requires a URL for links, treating a blank one as missing", () => {
+    expect(createErrors({ typeName: "link", url: "   " })).toEqual([["url", "URL is required"]]);
+  });
+
+  it("reports the missing URL together with other field errors", () => {
+    // The New item dialog shows every error at once, so the URL rule must run even when the title fails.
+    expect(createErrors({ typeName: "link", title: " ", url: null })).toEqual([
+      ["title", "Title is required"],
+      ["url", "URL is required"],
     ]);
   });
 });
