@@ -1,30 +1,16 @@
-# Current Feature: Item Drawer Edit Mode
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Edit (pencil) button switches the open item drawer from view mode to edit mode inline; the action bar becomes Save and Cancel
-- Cancel discards changes and returns to view mode; Save persists, returns to view mode with the updated item (no second fetch), toasts success or error, and calls `router.refresh()` so card lists update
-- Editable for all types: Title (required), Description (textarea), Tags (comma-separated input → tag array)
-- Type-specific fields: Content textarea (snippet, prompt, command, note), Language input (snippet, command), URL input (link)
-- Shown but not editable: item type, collections, created/updated dates
-- Zod schema for the update payload: trimmed non-empty `title`; optional/nullable `description`, `content`, `language`; valid URL or null `url`; `tags` as an array of trimmed non-empty strings
-- `updateItem(itemId, data)` server action in `src/actions/items.ts`: `auth()` check, Zod validation, ownership check, returns `{ success, data, error }` with Zod errors the client can show
-- `updateItem` query in `src/lib/db/items.ts`: disconnects existing tags, connect-or-creates the new ones, returns the updated `ItemDetail`
-- Save disabled on the client while the title is empty
-- Unit tests for the action (auth, invalid input, ownership, success, error) and the Zod schema / tag parsing
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/item-drawer-edit-spec.md`; builds on the Item Drawer feature (`ItemDrawer`, `ItemDrawerBody`, `ItemDrawerProvider`, `getItemDetail`)
-- No form library: controlled inputs with local state; content textarea is plain (code editor comes later)
-- Favorite, Pin and Delete stay disabled; only Edit is wired up in this feature
-- Tag names are globally unique in the schema (`Tag.name @unique`), so tags are shared between users; connect-or-create by name. Tags left with no items aren't cleaned up
-- Decide when starting: dedupe tags (and whether to lowercase them); limit `url` to http(s) to match `isSafeHttpUrl`; length limits on title, description and tags
-- Dashboard still lists the demo user's items while actions use the session, so editing from the dashboard only works for the demo account (known gap from Item Drawer)
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -55,3 +41,4 @@ In Progress
 - Vitest Setup — Vitest 5 (`vitest.config.mts`, Node environment, `@` alias, `clearMocks`), tests limited to server actions and utilities (`src/actions/**/*.test.ts`, `src/lib/**/*.test.ts`, no component tests); `npm test` and `npm run test:watch`; `@types/node` bumped `^20` → `^22` (Vitest 5 peer requirement); starter tests (32) for `getSafeCallbackUrl`/`isProtectedPath`, item type slug helpers, and `changePassword`/`deleteAccount` with mocked `@/auth`, Prisma and password helpers (`vi.hoisted` + top-level `vi.mock`); docs: `CLAUDE.md` commands, workflow step 4 and the commit rule in `context/ai-interaction.md` now include `npm test`, Testing section in `context/coding-standards.md` (also fixed its unclosed code fence), `test` action in the feature skill. `npm audit` still shows 3 high issues from Prisma's `effect` dependency, not from Vitest (Completed)
 - Items Grid Three Columns — `/items/[type]` grid is 1 column on mobile, 2 from `md`, 3 from `xl` (not `lg`: the sidebar leaves cards too narrow; matches the dashboard collections grid), shared `GRID_CLASSES` in `ItemGrid.tsx` for grid and skeleton; `SKELETON_CARD_COUNT` 4 → 6; no actions or utilities changed, so no new tests. Tests, lint and build pass, not checked in the browser (Completed)
 - Item Drawer — right-side shadcn `Sheet` opened by clicking item cards on the dashboard (pinned + recent) and `/items/[type]`; `ItemDrawerProvider` (in `AppShell`) holds drawer state, `ItemDrawerTrigger` wraps server-rendered cards (`role="button"`, Enter/Space); click fetches `GET /api/items/[id]` (401 signed out, 404 missing or not the user's, 500 on errors) backed by `getItemDetail(userId, itemId)` in `src/lib/db/items.ts` (`ItemDetail` in `src/types/item.ts`, ISO dates, flattened type/tags/collections); skeleton while loading, error state with retry, stale requests aborted; drawer shows type badge, title, description, content (text with language + Copy, link, or file name/size), tags, collections and created/updated/language/content type; action bar: Copy works (`copyToClipboard` in `src/lib/clipboard.ts`, toast), Favorite/Pin show state but are disabled with Edit/Delete until item editing; only http(s) URLs become links (`isSafeHttpUrl` in `src/lib/url.ts`); tests for `getItemDetail` and `isSafeHttpUrl` (48 total). Known gap: dashboard still lists the demo user's items while the API uses the session, so dashboard cards only open for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
+- Item Drawer Edit Mode — Edit button switches the open drawer to an inline `ItemEditForm` (Save/Cancel replace the action bar; Cancel discards); controlled inputs posted with `<form action>` + `useActionState` to the `updateItemFromForm(itemId, formData)` server action, which reads the form via `formDataToUpdateItemInput` and calls `updateItem(itemId, data)` in `src/actions/items.ts` (`auth()`, Zod `updateItemSchema` in `src/lib/validations/items.ts`, ownership via `getOwnedItemTypeName`, keeps only the type's fields via `getItemTypeFields`, `{ success, data, error, fieldErrors }`); `updateItem` query clears tags then connect-or-creates them in a transaction and returns the updated `ItemDetail` (shared `itemDetailSelect`/`toItemDetail`); title/description/tags for all types, content (snippet, prompt, command, note), language (snippet, command), URL (link); type, collections and dates shown read-only; success toast, back to view mode, `router.refresh()`; Save disabled while the title is empty, inputs read-only while saving; tags deduped with case kept, http(s) URLs only, limits title 200 / description 2,000 / content 100,000 / language 50 / URL 2,048 / tag 50 / 20 tags; shadcn `textarea` added, `ItemTypeBadge` extracted; 89 tests. Favorite, Pin and Delete still disabled; tags left without items aren't cleaned up; dashboard editing only works for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
