@@ -1,46 +1,16 @@
-# Current Feature: File & Image Upload (Cloudflare R2)
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Upload API route that stores files in Cloudflare R2
-- Prisma/db functions stay in `src/lib/db/items.ts`
-- `FileUpload` component with drag-and-drop and an upload progress indicator
-- New item dialog uses `FileUpload` for the file and image types
-- Image preview for images, file info (name, size) for files
-- Deleting an item also deletes its file from R2
-- Download proxy API route (avoids CORS issues)
-- Download button in the item drawer for file types
-- File constraints enforced:
-  - Images, max 5 MB: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg` (`image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`)
-  - Files, max 10 MB: `.pdf`, `.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.xml`, `.csv`, `.toml`, `.ini` (`application/pdf`, `text/plain`, `text/markdown`, `application/json`, `application/x-yaml`, `text/yaml`, `application/xml`, `text/xml`, `text/csv`, `application/toml`; `.ini` as `text/plain`)
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/file-image-spec.md`
-- R2 env vars already in `.env.example` and set in `.env`: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`
-- R2 is S3-compatible, so a new dependency is likely (`@aws-sdk/client-s3`); client goes in `src/lib/r2.ts` (project structure)
-- Schema already has `fileUrl`, `fileName`, `fileSize` on `Item` and `ContentType.FILE`; no migration expected
-- Upload is an API route (coding standards: file uploads with progress tracking); progress needs `XMLHttpRequest` upload events, not `fetch`
-- File and image are not in `CREATABLE_ITEM_TYPES` yet (snippet, prompt, command, note, link); `createItemSchema`, `getItemTypeFields` and the `createItem` action/query need file fields; Pro gating stays off during development
-- `deleteItem` in `src/lib/db/items.ts` is an owner-scoped `deleteMany`; it needs the file key before deleting so the R2 object can be removed
-- Drawer already shows file name and size for `FILE` items (`ItemDrawerBody`); download button goes in the drawer
-- SVG can carry scripts: serve downloads with `Content-Disposition: attachment` and don't render uploaded SVGs inline from our origin
-- Check extension and MIME type on the server, not just the client; browsers often send an empty or generic type for `.md`, `.yaml`, `.toml`, `.ini`
-- Unit tests: validation helpers and the create/delete actions (R2 client mocked)
-
-### Implementation (in progress)
-
-- `@aws-sdk/client-s3`; `src/lib/r2.ts` (`uploadToR2`, `getFromR2`, `deleteFromR2`, checksums only when required)
-- `src/lib/uploads.ts`: rules per kind, `validateUpload` (size, extension, MIME; empty/octet-stream MIME allowed for text formats), `matchesFileSignature` (png/jpg/gif/webp/pdf magic bytes), `sanitizeFileName`, `buildContentDisposition`, user-scoped keys `uploads/<userId>/<uuid>.<ext>` + `isUserUploadKey`
-- `POST /api/upload` (auth, `upload` rate limit 30/h per user, 413 on oversized body, validation + signature check, returns `{ key, fileName, fileSize }`); `DELETE /api/upload` discards a draft upload (own key, not used by any item)
-- `GET /api/items/[id]/download` streams from R2 (attachment by default, `?inline=1` for images only; CSP `sandbox` + `nosniff` so SVG scripts can't run)
-- `createItem` action checks the key is the user's and its extension fits the type; removes the upload if the DB insert fails. `deleteItem` returns the file key and the action deletes it from R2 (failures logged, not shown)
-- `FileUpload` (drag-and-drop, XHR progress via `src/lib/upload-client.ts`, image preview, cancel/remove); `NewItemDialog` discards drafts on type switch, remove or closing without creating; drawer `ItemFileContent` with image preview and Download
-- Known gaps: deleting an account (`deleteAccount`, `db:cleanup`) leaves that user's R2 files; drafts orphaned if the browser dies before discard; dashboard still lists the demo user's items
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -76,3 +46,4 @@ In Progress
 - Item Create — top bar "New item" opens a shadcn `Dialog` (`NewItemDialog` in `src/components/items/`) with a button-group type picker for the 5 creatable types (`CREATABLE_ITEM_TYPES` in `src/lib/constants/item-types.ts`: snippet, prompt, command, note, link); fields follow `getItemTypeFields` (title/description/tags for all, content for text types, language for snippet/command, required URL for link); `createItemSchema` in `src/lib/validations/items.ts` extends the edit rules with `typeName` (enum) and "URL is required" for links, run in the dialog before submit (inline field errors, nothing sent on failure) and again in the `createItem(input)` server action in `src/actions/items.ts` (`auth()`, keeps only the type's fields, `{ success, data, error, fieldErrors }`, generic error); `createItem(userId, data)` query in `src/lib/db/items.ts` looks up the system type, sets TEXT/URL `contentType`, connect-or-creates tags, returns `ItemDetail`; success toast "Item created", dialog closes and resets, `router.refresh()`; fields read-only and dialog can't close while saving; shared `ItemFormField` extracted from `ItemEditForm`; shadcn `dialog` added; spec in `context/features/item-create-spec.md`; 120 tests. Not in scope: collections, file/image uploads, custom types, free-tier limits; new items from non-demo accounts don't show on the dashboard. Tests, lint and build pass, not checked in the browser (Completed)
 - Code Editor — `@monaco-editor/react` (Monaco loaded from its default CDN at runtime, not bundled); `CodeEditor` client component in `src/components/items/` with a custom `devstash-dark` theme, macOS window dots, header with the item's language and an icon copy button (`copyToClipboard`), height fits the content (`onDidContentSizeChange`, estimated before mount) up to 400px (160px minimum when editing), themed 8px Monaco scrollbars, skeleton while loading, optional hidden input so it posts with forms; used read-only (no line numbers) for snippet/command content in the drawer view and for editing in `ItemEditForm` and `NewItemDialog`; prompts and notes keep `Textarea`; code types are those with a language field in `getItemTypeFields`; `getMonacoLanguage` in `src/lib/monaco-language.ts` maps free-text languages to Monaco ids (`bash`/`sh`/`zsh` → `shell`, `ts` → `typescript`, `yml` → `yaml`…, blank → `plaintext`). Also added on request: "Add [type]" button in the `/items/[type]` header for creatable types, opening `NewItemDialog` with that type preselected (`defaultType`, `triggerLabel` props; `isCreatableItemType` in `item-types.ts`), none on file, image or custom types; 127 tests. Tests, lint and build pass, not checked in the browser (Completed)
 - Markdown Editor — `MarkdownEditor` client component in `src/components/items/` with Write/Preview tabs (`role="tab"` buttons), `react-markdown` + `remark-gfm`, links open in a new tab (default URL check kept), copy button, Write textarea grows with `field-sizing-content` (160px min, 400px max), preview scrolls at 400px, posts `content` from the textarea or a hidden input in Preview; display mode shows only Preview; used for note and prompt content in the drawer view, `ItemEditForm` and `NewItemDialog` (old drawer `TextContent` removed), snippets and commands keep `CodeEditor`; preview styled with `@tailwindcss/typography` (`@plugin` in `globals.css`) plus a dark colour theme on `.prose.markdown-preview` (higher specificity than `.prose` because the dev server emitted prose's light defaults after a plain `@utility`) and element modifiers in `PREVIEW_CLASSES` (inline code without backticks, distinct h5/h6, table header `#2d2d2d`, blue blockquote border, plain task lists); `scrollbar-editor` utility; `CodeEditor` aligned to the spec colours (`#1e1e1e` body and Monaco background, `#2d2d2d` header) and shares `EditorCopyButton`; no new actions or utilities, 127 tests. Tests, lint and build pass; the user checked markdown rendering in the browser, but not the contrast fix that followed (Completed)
+- File & Image Upload (Cloudflare R2) — `@aws-sdk/client-s3` client in `src/lib/r2.ts` (`uploadToR2`/`getFromR2`/`deleteFromR2`, checksums only when required); shared rules in `src/lib/uploads.ts` (images 5 MB png/jpg/jpeg/gif/webp/svg, files 10 MB pdf/txt/md/json/yaml/yml/xml/csv/toml/ini; `validateUpload` checks size, extension and MIME, allowing an empty/octet-stream MIME for text formats; `matchesFileSignature` magic bytes for png/jpg/gif/webp/pdf; `sanitizeFileName`; `buildContentDisposition` with UTF-8 name; user-scoped keys `uploads/<userId>/<uuid>.<ext>` + `isUserUploadKey`); `POST /api/upload` (auth, new `upload` rate limit 30/h per user, 413 on oversized body, returns `{ key, fileName, fileSize }`) and `DELETE /api/upload` (discards the user's own draft upload if no item uses it); `GET /api/items/[id]/download` proxies from R2 (attachment by default, `?inline=1` only for images, CSP `sandbox` + `nosniff` so uploaded SVGs can't run scripts); key stored in `Item.fileUrl`, no migration; file and image added to `CREATABLE_ITEM_TYPES`, `getItemTypeFields` gains `file`, `createItemSchema` takes an uploaded `file` ("Upload a file first"); `createItem` action only accepts the user's own key with an extension fitting the type and deletes the upload if the insert fails; `deleteItem` query returns `{ deleted, fileKey }` and the action deletes the R2 object (failures logged); new `getItemFile` and `isFileKeyInUse` queries; `FileUpload` component (drag-and-drop, XHR progress via `src/lib/upload-client.ts`, native `<progress>`, image preview, cancel/remove/replace), `NewItemDialog` discards drafts on type switch, remove or closing without creating (`useDraftUpload`); drawer `ItemFileContent` with image preview and Download; R2 placeholders in `.env.example`; 163 tests. Known gaps: deleting an account (`deleteAccount`, `db:cleanup`) leaves that user's R2 files; a draft is orphaned if the browser dies before it's discarded. Tests, lint and build pass; not run against the real R2 bucket or checked in the browser (Completed)
