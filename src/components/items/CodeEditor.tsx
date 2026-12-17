@@ -1,12 +1,10 @@
 "use client";
 
 import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
-import { Copy } from "lucide-react";
 import { useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { EditorCopyButton } from "@/components/items/EditorCopyButton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { copyToClipboard } from "@/lib/clipboard";
 import { getMonacoLanguage } from "@/lib/monaco-language";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +34,7 @@ const defineTheme: BeforeMount = (monaco) => {
     inherit: true,
     rules: [],
     colors: {
-      "editor.background": "#0a0a0a",
+      "editor.background": "#1e1e1e",
       "editor.lineHighlightBackground": "#ffffff08",
       "editorLineNumber.foreground": "#525252",
       "editorLineNumber.activeForeground": "#a3a3a3",
@@ -88,25 +86,16 @@ export function CodeEditor({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg border bg-neutral-950",
+        "overflow-hidden rounded-lg border bg-[#1e1e1e]",
         invalid && "border-destructive ring-3 ring-destructive/20",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2">
+      <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#2d2d2d] px-3 py-2">
         <WindowDots />
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs text-neutral-400">{language?.trim() || "text"}</span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className="text-neutral-400 hover:text-neutral-100"
-            onClick={() => copyToClipboard(value)}
-            aria-label="Copy code"
-          >
-            <Copy />
-          </Button>
+          <EditorCopyButton value={value} label="Copy code" />
         </div>
       </div>
       <Editor

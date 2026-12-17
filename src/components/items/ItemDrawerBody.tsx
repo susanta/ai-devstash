@@ -1,14 +1,13 @@
 "use client";
 
-import { Copy, ExternalLink, File, Folder } from "lucide-react";
+import { ExternalLink, File, Folder } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { TagList } from "@/components/dashboard/TagList";
 import { CodeEditor } from "@/components/items/CodeEditor";
-import { Button } from "@/components/ui/button";
+import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
-import { copyToClipboard } from "@/lib/clipboard";
 import { getItemTypeFields } from "@/lib/constants/item-types";
 import { isSafeHttpUrl } from "@/lib/url";
 import type { ItemDetail } from "@/types/item";
@@ -31,25 +30,6 @@ function DrawerSection({ title, children }: { title: string; children: ReactNode
       <h3 className="text-xs font-medium tracking-wider text-muted-foreground uppercase">{title}</h3>
       {children}
     </section>
-  );
-}
-
-function TextContent({ content, language }: { content: string; language: string | null }) {
-  return (
-    <div className="overflow-hidden rounded-lg border bg-background">
-      <div className="flex items-center justify-between border-b px-4 py-2">
-        <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-          {language ?? "Text"}
-        </span>
-        <Button variant="ghost" size="xs" onClick={() => copyToClipboard(content)}>
-          <Copy />
-          Copy
-        </Button>
-      </div>
-      <pre className="max-h-[50vh] overflow-auto p-4 font-mono text-xs leading-relaxed">
-        <code>{content}</code>
-      </pre>
-    </div>
   );
 }
 
@@ -89,7 +69,7 @@ function ItemContent({ item }: { item: ItemDetail }) {
     if (getItemTypeFields(item.typeName).language) {
       return <CodeEditor value={item.content} language={item.language} ariaLabel={`${item.title} content`} />;
     }
-    return <TextContent content={item.content} language={item.language} />;
+    return <MarkdownEditor value={item.content} ariaLabel={`${item.title} content`} />;
   }
   return null;
 }
