@@ -9,6 +9,7 @@ import { z } from "zod";
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
+import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -189,11 +190,14 @@ function NewItemForm({ defaultType, isPending, startTransition, onCreated }: New
                 invalid={Boolean(fieldErrors.content?.length)}
               />
             ) : (
-              <Textarea
-                {...inputProps("content")}
-                rows={8}
-                spellCheck={false}
-                className="max-h-[40vh] font-mono text-xs"
+              <MarkdownEditor
+                id={`${formId}-content`}
+                value={values.content}
+                onChange={(content) => setValues((current) => ({ ...current, content }))}
+                readOnly={isPending}
+                ariaLabel="Content"
+                ariaDescribedBy={fieldErrors.content?.length ? `${formId}-content-error` : undefined}
+                invalid={Boolean(fieldErrors.content?.length)}
               />
             )}
           </Field>
