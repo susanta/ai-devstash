@@ -6,7 +6,7 @@ import {
   getSystemTypeOrder,
 } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
-import type { ItemDetail } from "@/types/item";
+import type { ItemDetail, UploadedFile } from "@/types/item";
 
 export interface ItemStats {
   totalItems: number;
@@ -226,6 +226,14 @@ export async function updateItem(userId: string, itemId: string, data: ItemUpdat
 export interface ItemCreate extends ItemUpdate {
   /** Name of a system item type, e.g. "snippet". */
   typeName: string;
+  /** The uploaded file, for file and image items; its R2 key is stored in `fileUrl`. */
+  file?: UploadedFile | null;
+}
+
+function getContentType(typeName: string): ItemDetail["contentType"] {
+  const fields = getItemTypeFields(typeName);
+  if (fields.file) return "FILE";
+  return fields.url ? "URL" : "TEXT";
 }
 
 /**
@@ -233,7 +241,7 @@ export interface ItemCreate extends ItemUpdate {
  * and returns it. Throws if the system type doesn't exist.
  */
 export async function createItem(userId: string, data: ItemCreate): Promise<ItemDetail> {
-  const { typeName, tags, ...fields } = data;
+  const { typeName, tags, file, ...fields } = data;
   const itemType = await prisma.itemType.findFirst({
     where: { name: typeName, isSystem: true, userId: null },
     select: { id: true },
@@ -243,7 +251,8 @@ export async function createItem(userId: string, data: ItemCreate): Promise<Item
   const item = await prisma.item.create({
     data: {
       ...fields,
-      contentType: getItemTypeFields(typeName).url ? "URL" : "TEXT",
+      ...(file && { fileUrl: file.key, fileName: file.fileName, fileSize: file.fileSize }),
+      contentType: getContentType(typeName),
       userId,
       itemTypeId: itemType.id,
       tags: {
@@ -255,13 +264,47 @@ export async function createItem(userId: string, data: ItemCreate): Promise<Item
   return toItemDetail(item);
 }
 
+export interface DeletedItem {
+  /** False if the item was missing or not the user's. */
+  deleted: boolean;
+  /** R2 key of the item's uploaded file, for the caller to remove; null if it had none. */
+  fileKey: string | null;
+}
+
 /**
  * Deletes one of the user's items; its collection and tag links go with it.
- * Returns false if the item is missing or not theirs.
+ * Returns the item's R2 file key so the caller can remove the stored file.
  */
-export async function deleteItem(userId: string, itemId: string): Promise<boolean> {
+export async function deleteItem(userId: string, itemId: string): Promise<DeletedItem> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { fileUrl: true },
+  });
+  if (!item) return { deleted: false, fileKey: null };
+
   const { count } = await prisma.item.deleteMany({ where: { id: itemId, userId } });
+  return { deleted: count > 0, fileKey: count > 0 ? item.fileUrl : null };
+}
+
+/** Whether any item stores this R2 key, i.e. the upload is no longer a draft. */
+export async function isFileKeyInUse(key: string): Promise<boolean> {
+  const count = await prisma.item.count({ where: { fileUrl: key } });
   return count > 0;
+}
+
+export interface ItemFile {
+  key: string;
+  fileName: string;
+}
+
+/** The R2 key and file name of one of the user's file or image items; null if none. */
+export async function getItemFile(userId: string, itemId: string): Promise<ItemFile | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId, contentType: "FILE" },
+    select: { fileUrl: true, fileName: true },
+  });
+  if (!item?.fileUrl) return null;
+  return { key: item.fileUrl, fileName: item.fileName ?? "file" };
 }
 
 export const getRecentItems = cache(

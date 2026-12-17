@@ -11,6 +11,8 @@ import {
   updateItem as updateItemInDb,
   type ItemUpdate,
 } from "@/lib/db/items";
+import { deleteFromR2 } from "@/lib/r2";
+import { UPLOAD_RULES, getFileExtension, isUploadKind, isUserUploadKey } from "@/lib/uploads";
 import {
   createItemSchema,
   formDataToUpdateItemInput,
@@ -33,6 +35,7 @@ const NOT_FOUND_ERROR = "This item no longer exists.";
 const UPDATE_ITEM_ERROR = "Could not save your changes. Please try again.";
 const DELETE_ITEM_ERROR = "Could not delete this item. Please try again.";
 const CREATE_ITEM_ERROR = "Could not create this item. Please try again.";
+const INVALID_UPLOAD_ERROR = "Upload the file again.";
 
 export type CreateItemFieldErrors = Partial<Record<keyof CreateItemInput, string[]>>;
 
@@ -71,12 +74,33 @@ export async function createItem(input: CreateItemInput): Promise<CreateItemResu
   }
 
   const { typeName } = parsed.data;
+  const file = getItemTypeFields(typeName).file ? parsed.data.file : null;
+  if (file && !isOwnUploadOfKind(userId, file.key, typeName)) {
+    return { success: false, error: INVALID_INPUT_ERROR, fieldErrors: { file: [INVALID_UPLOAD_ERROR] } };
+  }
+
   try {
-    const item = await createItemInDb(userId, { typeName, ...toItemUpdate(typeName, parsed.data) });
+    const item = await createItemInDb(userId, { typeName, file, ...toItemUpdate(typeName, parsed.data) });
     return { success: true, data: item };
   } catch (error) {
     console.error("Create item failed", error);
+    if (file) await removeStoredFile(file.key);
     return { success: false, error: CREATE_ITEM_ERROR };
+  }
+}
+
+/** The key must be one of this user's uploads, with an extension allowed for the item's type. */
+function isOwnUploadOfKind(userId: string, key: string, typeName: string): boolean {
+  if (!isUploadKind(typeName) || !isUserUploadKey(userId, key)) return false;
+  return getFileExtension(key) in UPLOAD_RULES[typeName].extensions;
+}
+
+/** Removes a stored file; a failure is logged, not shown, since the item change already happened. */
+async function removeStoredFile(key: string): Promise<void> {
+  try {
+    await deleteFromR2(key);
+  } catch (error) {
+    console.error("Deleting file from R2 failed", { key }, error);
   }
 }
 
@@ -117,8 +141,9 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
-    const deleted = await deleteItemInDb(userId, itemId);
+    const { deleted, fileKey } = await deleteItemInDb(userId, itemId);
     if (!deleted) return { success: false, error: NOT_FOUND_ERROR };
+    if (fileKey) await removeStoredFile(fileKey);
     return { success: true, data: { id: itemId } };
   } catch (error) {
     console.error("Delete item failed", error);

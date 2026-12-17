@@ -14,7 +14,14 @@ const mocks = vi.hoisted(() => {
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
-import { createItem, deleteItem, getItemDetail, getOwnedItemTypeName, updateItem } from "@/lib/db/items";
+import {
+  createItem,
+  deleteItem,
+  getItemDetail,
+  getItemFile,
+  getOwnedItemTypeName,
+  updateItem,
+} from "@/lib/db/items";
 
 const ITEM_ROW = {
   id: "item-1",
@@ -215,6 +222,25 @@ describe("createItem", () => {
     });
   });
 
+  it("stores uploads as FILE content with the R2 key in fileUrl", async () => {
+    await createItem("user-1", {
+      typeName: "image",
+      title: "Logo",
+      description: null,
+      tags: [],
+      file: { key: "uploads/user-1/abc.png", fileName: "logo.png", fileSize: 512 },
+    });
+
+    const { data } = mocks.prisma.item.create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      contentType: "FILE",
+      fileUrl: "uploads/user-1/abc.png",
+      fileName: "logo.png",
+      fileSize: 512,
+    });
+    expect(data).not.toHaveProperty("file");
+  });
+
   it("returns the created item in the drawer's shape", async () => {
     const item = await createItem("user-1", CREATE);
 
@@ -231,24 +257,67 @@ describe("createItem", () => {
 });
 
 describe("deleteItem", () => {
-  it("deletes only the user's own item and reports success", async () => {
+  beforeEach(() => {
+    mocks.prisma.item.findFirst.mockResolvedValue({ fileUrl: null });
     mocks.prisma.item.deleteMany.mockResolvedValue({ count: 1 });
-
-    const deleted = await deleteItem("user-1", "item-1");
-
-    expect(mocks.prisma.item.deleteMany).toHaveBeenCalledWith({ where: { id: "item-1", userId: "user-1" } });
-    expect(deleted).toBe(true);
   });
 
-  it("returns false when nothing matched (missing or not theirs)", async () => {
+  it("deletes only the user's own item and reports success", async () => {
+    const result = await deleteItem("user-1", "item-1");
+
+    expect(mocks.prisma.item.findFirst).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      select: { fileUrl: true },
+    });
+    expect(mocks.prisma.item.deleteMany).toHaveBeenCalledWith({ where: { id: "item-1", userId: "user-1" } });
+    expect(result).toEqual({ deleted: true, fileKey: null });
+  });
+
+  it("returns the item's R2 key so the caller can remove the file", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue({ fileUrl: "uploads/user-1/abc.pdf" });
+
+    expect(await deleteItem("user-1", "item-1")).toEqual({ deleted: true, fileKey: "uploads/user-1/abc.pdf" });
+  });
+
+  it("reports nothing deleted when the item is missing or not theirs", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue(null);
+
+    expect(await deleteItem("user-1", "someone-elses-item")).toEqual({ deleted: false, fileKey: null });
+    expect(mocks.prisma.item.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it("gives no file key when another request deleted the item first", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue({ fileUrl: "uploads/user-1/abc.pdf" });
     mocks.prisma.item.deleteMany.mockResolvedValue({ count: 0 });
 
-    expect(await deleteItem("user-1", "someone-elses-item")).toBe(false);
+    expect(await deleteItem("user-1", "item-1")).toEqual({ deleted: false, fileKey: null });
   });
 
   it("lets database errors reach the caller", async () => {
     mocks.prisma.item.deleteMany.mockRejectedValue(new Error("connection lost"));
 
     await expect(deleteItem("user-1", "item-1")).rejects.toThrow("connection lost");
+  });
+});
+
+describe("getItemFile", () => {
+  it("only finds FILE items among the user's own items", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue({ fileUrl: "uploads/user-1/abc.pdf", fileName: "guide.pdf" });
+
+    const file = await getItemFile("user-1", "item-1");
+
+    expect(mocks.prisma.item.findFirst).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1", contentType: "FILE" },
+      select: { fileUrl: true, fileName: true },
+    });
+    expect(file).toEqual({ key: "uploads/user-1/abc.pdf", fileName: "guide.pdf" });
+  });
+
+  it("returns null when the item is missing, not theirs or has no stored file", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue(null);
+    expect(await getItemFile("user-1", "item-1")).toBeNull();
+
+    mocks.prisma.item.findFirst.mockResolvedValue({ fileUrl: null, fileName: "old.pdf" });
+    expect(await getItemFile("user-1", "item-1")).toBeNull();
   });
 });

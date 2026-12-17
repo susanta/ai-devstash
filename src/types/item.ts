@@ -17,3 +17,11 @@ export interface ItemDetail {
   tags: string[];
   collections: { id: string; name: string }[];
 }
+
+/** A file stored in R2 by `POST /api/upload`, before an item points at it. */
+export interface UploadedFile {
+  /** R2 object key, always under the uploader's `uploads/<userId>/` prefix. */
+  key: string;
+  fileName: string;
+  fileSize: number;
+}

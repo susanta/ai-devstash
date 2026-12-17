@@ -2,7 +2,7 @@ import { Ratelimit, type Duration } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
 export type RateLimitAction =
-  "signIn" | "register" | "forgotPassword" | "resetPassword" | "resendVerification";
+  "signIn" | "register" | "forgotPassword" | "resetPassword" | "resendVerification" | "upload";
 
 const RATE_LIMITS: Record<RateLimitAction, { requests: number; window: Duration }> = {
   signIn: { requests: 5, window: "15 m" },
@@ -10,6 +10,7 @@ const RATE_LIMITS: Record<RateLimitAction, { requests: number; window: Duration 
   forgotPassword: { requests: 3, window: "1 h" },
   resetPassword: { requests: 5, window: "15 m" },
   resendVerification: { requests: 3, window: "15 m" },
+  upload: { requests: 30, window: "1 h" },
 };
 
 /** After this, Upstash lets the request through instead of making the user wait. */
