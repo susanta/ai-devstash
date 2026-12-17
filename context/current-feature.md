@@ -1,32 +1,16 @@
-# Current Feature: Markdown Editor
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- `MarkdownEditor` component with Write/Preview tabs
-- Notes and prompts use `MarkdownEditor` instead of `Textarea` for content
-- Snippets and commands keep `CodeEditor` (no changes)
-- GitHub Flavored Markdown via `react-markdown` + `remark-gfm`
-- Dark styling: `bg-[#1e1e1e]` container, `bg-[#2d2d2d]` header
-- Copy button in the header, same style as `CodeEditor`
-- Display (read-only) mode shows only the Preview tab
-- Edit mode opens on Write, with Preview available
-- Preview styled through a `.markdown-preview` CSS class: distinct h1–h6, code blocks (dark, monospace), inline code highlight, indented ordered/unordered lists, blockquotes with a left border, blue links with hover, tables with borders and a header background
-- Fluid height, max 400px, matching `CodeEditor`
-- Used in `NewItemDialog`, drawer edit mode (`ItemEditForm`) and drawer view mode (read-only) for note and prompt content
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/markdown-editor-spec.md`
-- New dependencies: `react-markdown`, `remark-gfm`
-- The spec's colors (`#1e1e1e` / `#2d2d2d`) differ from the current `CodeEditor` (`neutral-950` body, transparent header); decide whether to align `CodeEditor` to them or match `CodeEditor` instead
-- Prompts and notes are the content types without a language field in `getItemTypeFields`; the same check that picks `CodeEditor` picks `MarkdownEditor` otherwise
-- `.markdown-preview` styles go in `src/app/globals.css` (Tailwind v4, no config file; no inline styles)
-- Copy button: reuse the `CodeEditor` header button and `copyToClipboard`; window dots aren't in the spec for this editor
-- Edit mode needs a hidden input (like `CodeEditor`'s `name` prop) so `ItemEditForm` still posts `content`
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -61,3 +45,4 @@ In Progress
 - Delete Items — drawer Delete button enabled, opens a shadcn `AlertDialog` (`DeleteItemDialog` in `src/components/items/`) naming the item, with Cancel and a destructive Delete; `deleteItem(itemId)` server action in `src/actions/items.ts` (`auth()`, empty id refused, `{ success, data, error }`, generic error on failure) calls `deleteItem(userId, itemId)` in `src/lib/db/items.ts`, an owner-scoped `deleteMany` (ownership check and delete in one query; missing or not owned → "This item no longer exists."; collection and tag links removed with the item); success toast "Item deleted", dialog and drawer close, `router.refresh()`; on error a toast and the dialog stays open; buttons disabled with "Deleting..." while pending; 97 tests. Known gaps: deleting an item already deleted elsewhere leaves the dialog open without refreshing; tags left without items aren't cleaned up; dashboard deletes only work for the demo account. Tests, lint and build pass, not checked in the browser (Completed)
 - Item Create — top bar "New item" opens a shadcn `Dialog` (`NewItemDialog` in `src/components/items/`) with a button-group type picker for the 5 creatable types (`CREATABLE_ITEM_TYPES` in `src/lib/constants/item-types.ts`: snippet, prompt, command, note, link); fields follow `getItemTypeFields` (title/description/tags for all, content for text types, language for snippet/command, required URL for link); `createItemSchema` in `src/lib/validations/items.ts` extends the edit rules with `typeName` (enum) and "URL is required" for links, run in the dialog before submit (inline field errors, nothing sent on failure) and again in the `createItem(input)` server action in `src/actions/items.ts` (`auth()`, keeps only the type's fields, `{ success, data, error, fieldErrors }`, generic error); `createItem(userId, data)` query in `src/lib/db/items.ts` looks up the system type, sets TEXT/URL `contentType`, connect-or-creates tags, returns `ItemDetail`; success toast "Item created", dialog closes and resets, `router.refresh()`; fields read-only and dialog can't close while saving; shared `ItemFormField` extracted from `ItemEditForm`; shadcn `dialog` added; spec in `context/features/item-create-spec.md`; 120 tests. Not in scope: collections, file/image uploads, custom types, free-tier limits; new items from non-demo accounts don't show on the dashboard. Tests, lint and build pass, not checked in the browser (Completed)
 - Code Editor — `@monaco-editor/react` (Monaco loaded from its default CDN at runtime, not bundled); `CodeEditor` client component in `src/components/items/` with a custom `devstash-dark` theme, macOS window dots, header with the item's language and an icon copy button (`copyToClipboard`), height fits the content (`onDidContentSizeChange`, estimated before mount) up to 400px (160px minimum when editing), themed 8px Monaco scrollbars, skeleton while loading, optional hidden input so it posts with forms; used read-only (no line numbers) for snippet/command content in the drawer view and for editing in `ItemEditForm` and `NewItemDialog`; prompts and notes keep `Textarea`; code types are those with a language field in `getItemTypeFields`; `getMonacoLanguage` in `src/lib/monaco-language.ts` maps free-text languages to Monaco ids (`bash`/`sh`/`zsh` → `shell`, `ts` → `typescript`, `yml` → `yaml`…, blank → `plaintext`). Also added on request: "Add [type]" button in the `/items/[type]` header for creatable types, opening `NewItemDialog` with that type preselected (`defaultType`, `triggerLabel` props; `isCreatableItemType` in `item-types.ts`), none on file, image or custom types; 127 tests. Tests, lint and build pass, not checked in the browser (Completed)
+- Markdown Editor — `MarkdownEditor` client component in `src/components/items/` with Write/Preview tabs (`role="tab"` buttons), `react-markdown` + `remark-gfm`, links open in a new tab (default URL check kept), copy button, Write textarea grows with `field-sizing-content` (160px min, 400px max), preview scrolls at 400px, posts `content` from the textarea or a hidden input in Preview; display mode shows only Preview; used for note and prompt content in the drawer view, `ItemEditForm` and `NewItemDialog` (old drawer `TextContent` removed), snippets and commands keep `CodeEditor`; preview styled with `@tailwindcss/typography` (`@plugin` in `globals.css`) plus a dark colour theme on `.prose.markdown-preview` (higher specificity than `.prose` because the dev server emitted prose's light defaults after a plain `@utility`) and element modifiers in `PREVIEW_CLASSES` (inline code without backticks, distinct h5/h6, table header `#2d2d2d`, blue blockquote border, plain task lists); `scrollbar-editor` utility; `CodeEditor` aligned to the spec colours (`#1e1e1e` body and Monaco background, `#2d2d2d` header) and shares `EditorCopyButton`; no new actions or utilities, 127 tests. Preview colours checked in the browser by the user; tests, lint and build pass (Completed)
