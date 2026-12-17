@@ -1,16 +1,27 @@
-# Current Feature
+# Current Feature: Code Editor
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `CodeEditor` component built on Monaco Editor with a dark theme
+- Snippets and commands use `CodeEditor` instead of `Textarea` for content
+- Notes, prompts and other non-code types keep `Textarea`
+- macOS-style window dots (red/yellow/green) at the top of the editor
+- Editor header shows the language, with a quick copy button next to it
+- Works in both display (read-only) and edit modes
+- Height fits the content, max 400px, with a themed scrollbar
+- Added on request: each `/items/[type]` page for a creatable type has an "Add [type]" button (e.g. "Add snippet") that opens the New item dialog with that type preselected (no button on file, image or custom types)
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/code-editor-spec.md`
+- Monaco is not installed yet; a new dependency is needed (e.g. `@monaco-editor/react`)
+- `Textarea` is used for content in `src/components/items/ItemEditForm.tsx` (drawer edit mode) and `src/components/items/NewItemDialog.tsx` (create dialog); display mode is the drawer view's content block
+- Code types (snippet, command) are the ones with a language field in `getItemTypeFields`
+- Monaco needs the browser, so `CodeEditor` is a client component
 
 ## History
 

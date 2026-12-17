@@ -5,7 +5,23 @@ import {
   getItemTypeLabel,
   getItemTypeNameFromSlug,
   getSystemTypeOrder,
+  isCreatableItemType,
 } from "@/lib/constants/item-types";
+
+describe("isCreatableItemType", () => {
+  it("accepts the five creatable system types", () => {
+    for (const typeName of ["snippet", "prompt", "command", "note", "link"]) {
+      expect(isCreatableItemType(typeName)).toBe(true);
+    }
+  });
+
+  it("rejects upload types and unknown or custom types", () => {
+    expect(isCreatableItemType("file")).toBe(false);
+    expect(isCreatableItemType("image")).toBe(false);
+    expect(isCreatableItemType("recipe")).toBe(false);
+    expect(isCreatableItemType("")).toBe(false);
+  });
+});
 
 describe("item type slugs", () => {
   it("builds the plural route for a type", () => {

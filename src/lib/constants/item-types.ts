@@ -76,6 +76,11 @@ export const PRO_ITEM_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
 export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
 
+/** Whether items of this type can be created from the New item dialog. */
+export function isCreatableItemType(typeName: string): typeName is CreatableItemType {
+  return (CREATABLE_ITEM_TYPES as readonly string[]).includes(typeName);
+}
+
 /** Types whose text content can be edited. */
 const CONTENT_TYPES: ReadonlySet<string> = new Set(["snippet", "prompt", "command", "note"]);
 /** Types that record a programming language. */

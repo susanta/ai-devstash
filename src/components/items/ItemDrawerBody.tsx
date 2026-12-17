@@ -4,10 +4,12 @@ import { Copy, ExternalLink, File, Folder } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { TagList } from "@/components/dashboard/TagList";
+import { CodeEditor } from "@/components/items/CodeEditor";
 import { Button } from "@/components/ui/button";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copyToClipboard } from "@/lib/clipboard";
+import { getItemTypeFields } from "@/lib/constants/item-types";
 import { isSafeHttpUrl } from "@/lib/url";
 import type { ItemDetail } from "@/types/item";
 
@@ -84,6 +86,9 @@ function ItemContent({ item }: { item: ItemDetail }) {
     );
   }
   if (item.content) {
+    if (getItemTypeFields(item.typeName).language) {
+      return <CodeEditor value={item.content} language={item.language} ariaLabel={`${item.title} content`} />;
+    }
     return <TextContent content={item.content} language={item.language} />;
   }
   return null;
