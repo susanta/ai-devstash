@@ -1,16 +1,46 @@
-# Current Feature
+# Current Feature: File & Image Upload (Cloudflare R2)
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Upload API route that stores files in Cloudflare R2
+- Prisma/db functions stay in `src/lib/db/items.ts`
+- `FileUpload` component with drag-and-drop and an upload progress indicator
+- New item dialog uses `FileUpload` for the file and image types
+- Image preview for images, file info (name, size) for files
+- Deleting an item also deletes its file from R2
+- Download proxy API route (avoids CORS issues)
+- Download button in the item drawer for file types
+- File constraints enforced:
+  - Images, max 5 MB: `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.svg` (`image/png`, `image/jpeg`, `image/gif`, `image/webp`, `image/svg+xml`)
+  - Files, max 10 MB: `.pdf`, `.txt`, `.md`, `.json`, `.yaml`, `.yml`, `.xml`, `.csv`, `.toml`, `.ini` (`application/pdf`, `text/plain`, `text/markdown`, `application/json`, `application/x-yaml`, `text/yaml`, `application/xml`, `text/xml`, `text/csv`, `application/toml`; `.ini` as `text/plain`)
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/file-image-spec.md`
+- R2 env vars already in `.env.example` and set in `.env`: `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET_NAME`, `R2_PUBLIC_URL`
+- R2 is S3-compatible, so a new dependency is likely (`@aws-sdk/client-s3`); client goes in `src/lib/r2.ts` (project structure)
+- Schema already has `fileUrl`, `fileName`, `fileSize` on `Item` and `ContentType.FILE`; no migration expected
+- Upload is an API route (coding standards: file uploads with progress tracking); progress needs `XMLHttpRequest` upload events, not `fetch`
+- File and image are not in `CREATABLE_ITEM_TYPES` yet (snippet, prompt, command, note, link); `createItemSchema`, `getItemTypeFields` and the `createItem` action/query need file fields; Pro gating stays off during development
+- `deleteItem` in `src/lib/db/items.ts` is an owner-scoped `deleteMany`; it needs the file key before deleting so the R2 object can be removed
+- Drawer already shows file name and size for `FILE` items (`ItemDrawerBody`); download button goes in the drawer
+- SVG can carry scripts: serve downloads with `Content-Disposition: attachment` and don't render uploaded SVGs inline from our origin
+- Check extension and MIME type on the server, not just the client; browsers often send an empty or generic type for `.md`, `.yaml`, `.toml`, `.ini`
+- Unit tests: validation helpers and the create/delete actions (R2 client mocked)
+
+### Implementation (in progress)
+
+- `@aws-sdk/client-s3`; `src/lib/r2.ts` (`uploadToR2`, `getFromR2`, `deleteFromR2`, checksums only when required)
+- `src/lib/uploads.ts`: rules per kind, `validateUpload` (size, extension, MIME; empty/octet-stream MIME allowed for text formats), `matchesFileSignature` (png/jpg/gif/webp/pdf magic bytes), `sanitizeFileName`, `buildContentDisposition`, user-scoped keys `uploads/<userId>/<uuid>.<ext>` + `isUserUploadKey`
+- `POST /api/upload` (auth, `upload` rate limit 30/h per user, 413 on oversized body, validation + signature check, returns `{ key, fileName, fileSize }`); `DELETE /api/upload` discards a draft upload (own key, not used by any item)
+- `GET /api/items/[id]/download` streams from R2 (attachment by default, `?inline=1` for images only; CSP `sandbox` + `nosniff` so SVG scripts can't run)
+- `createItem` action checks the key is the user's and its extension fits the type; removes the upload if the DB insert fails. `deleteItem` returns the file key and the action deletes it from R2 (failures logged, not shown)
+- `FileUpload` (drag-and-drop, XHR progress via `src/lib/upload-client.ts`, image preview, cancel/remove); `NewItemDialog` discards drafts on type switch, remove or closing without creating; drawer `ItemFileContent` with image preview and Download
+- Known gaps: deleting an account (`deleteAccount`, `db:cleanup`) leaves that user's R2 files; drafts orphaned if the browser dies before discard; dashboard still lists the demo user's items
 
 ## History
 

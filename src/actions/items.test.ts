@@ -6,9 +6,11 @@ const mocks = vi.hoisted(() => ({
   updateItem: vi.fn(),
   deleteItem: vi.fn(),
   createItem: vi.fn(),
+  deleteFromR2: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
+vi.mock("@/lib/r2", () => ({ deleteFromR2: mocks.deleteFromR2 }));
 vi.mock("@/lib/db/items", () => ({
   getOwnedItemTypeName: mocks.getOwnedItemTypeName,
   updateItem: mocks.updateItem,
@@ -199,7 +201,7 @@ describe("createItem", () => {
     expect(mocks.createItem).not.toHaveBeenCalled();
   });
 
-  it.each(["file", "image", "custom"])("refuses the %s type", async (typeName) => {
+  it.each(["custom", "recipe"])("refuses the %s type", async (typeName) => {
     const result = await createItem({ ...CREATE_INPUT, typeName } as unknown as CreateItemInput);
 
     expect(result.success).toBe(false);
@@ -226,6 +228,7 @@ describe("createItem", () => {
       description: "New description",
       content: "console.log(1);",
       language: "javascript",
+      file: null,
       tags: ["react", "hooks"],
     });
     expect(result).toEqual({ success: true, data: UPDATED_ITEM });
@@ -239,6 +242,7 @@ describe("createItem", () => {
       title: "New title",
       description: "New description",
       url: "https://example.com",
+      file: null,
       tags: ["react", "hooks"],
     });
   });
@@ -251,12 +255,77 @@ describe("createItem", () => {
 
     expect(result).toEqual({ success: false, error: "Could not create this item. Please try again." });
   });
+
+  describe("file and image items", () => {
+    const PDF = { key: "uploads/user-1/abc-123.pdf", fileName: "guide.pdf", fileSize: 2048 };
+    const PNG = { key: "uploads/user-1/def-456.png", fileName: "logo.png", fileSize: 512 };
+
+    it.each(["file", "image"] as const)("requires an uploaded file for the %s type", async (typeName) => {
+      const result = await createItem({ ...CREATE_INPUT, typeName, file: null });
+
+      expect(result.success).toBe(false);
+      if (result.success) return;
+      expect(result.fieldErrors?.file).toEqual(["Upload a file first"]);
+      expect(mocks.createItem).not.toHaveBeenCalled();
+    });
+
+    it("creates a file item with its upload and no text fields", async () => {
+      await createItem({ ...CREATE_INPUT, typeName: "file", file: PDF });
+
+      expect(mocks.createItem).toHaveBeenCalledWith("user-1", {
+        typeName: "file",
+        title: "New title",
+        description: "New description",
+        file: PDF,
+        tags: ["react", "hooks"],
+      });
+    });
+
+    it("refuses another user's upload key without touching the database", async () => {
+      const result = await createItem({
+        ...CREATE_INPUT,
+        typeName: "file",
+        file: { ...PDF, key: "uploads/user-2/abc-123.pdf" },
+      });
+
+      expect(result).toEqual({
+        success: false,
+        error: "Please fix the highlighted fields.",
+        fieldErrors: { file: ["Upload the file again."] },
+      });
+      expect(mocks.createItem).not.toHaveBeenCalled();
+    });
+
+    it("refuses a key whose extension doesn't fit the type", async () => {
+      const result = await createItem({ ...CREATE_INPUT, typeName: "image", file: PDF });
+
+      expect(result.success).toBe(false);
+      expect(mocks.createItem).not.toHaveBeenCalled();
+    });
+
+    it("ignores a file sent with a text type", async () => {
+      await createItem({ ...CREATE_INPUT, file: PNG });
+
+      expect(mocks.createItem).toHaveBeenCalledWith("user-1", expect.objectContaining({ file: null }));
+    });
+
+    it("removes the uploaded file when the database fails", async () => {
+      mocks.createItem.mockRejectedValue(new Error("connection lost"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const result = await createItem({ ...CREATE_INPUT, typeName: "image", file: PNG });
+
+      expect(mocks.deleteFromR2).toHaveBeenCalledWith(PNG.key);
+      expect(result).toEqual({ success: false, error: "Could not create this item. Please try again." });
+    });
+  });
 });
 
 describe("deleteItem", () => {
   beforeEach(() => {
     signInAs("user-1");
-    mocks.deleteItem.mockResolvedValue(true);
+    mocks.deleteItem.mockResolvedValue({ deleted: true, fileKey: null });
+    mocks.deleteFromR2.mockResolvedValue(undefined);
   });
 
   it("refuses when signed out", async () => {
@@ -276,7 +345,7 @@ describe("deleteItem", () => {
   });
 
   it("refuses items that are missing or not the user's", async () => {
-    mocks.deleteItem.mockResolvedValue(false);
+    mocks.deleteItem.mockResolvedValue({ deleted: false, fileKey: null });
 
     const result = await deleteItem("someone-elses-item");
 
@@ -288,6 +357,26 @@ describe("deleteItem", () => {
     const result = await deleteItem("item-1");
 
     expect(mocks.deleteItem).toHaveBeenCalledWith("user-1", "item-1");
+    expect(result).toEqual({ success: true, data: { id: "item-1" } });
+    expect(mocks.deleteFromR2).not.toHaveBeenCalled();
+  });
+
+  it("deletes the item's file from R2", async () => {
+    mocks.deleteItem.mockResolvedValue({ deleted: true, fileKey: "uploads/user-1/abc.pdf" });
+
+    const result = await deleteItem("item-1");
+
+    expect(mocks.deleteFromR2).toHaveBeenCalledWith("uploads/user-1/abc.pdf");
+    expect(result).toEqual({ success: true, data: { id: "item-1" } });
+  });
+
+  it("still reports success when removing the file from R2 fails", async () => {
+    mocks.deleteItem.mockResolvedValue({ deleted: true, fileKey: "uploads/user-1/abc.pdf" });
+    mocks.deleteFromR2.mockRejectedValue(new Error("R2 down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await deleteItem("item-1");
+
     expect(result).toEqual({ success: true, data: { id: "item-1" } });
   });
 

@@ -93,10 +93,31 @@ describe("createItemSchema", () => {
     expect(result.data?.url).toBe("https://example.com");
   });
 
-  it.each(["file", "image", "custom"])("rejects the %s type", (typeName) => {
+  it.each(["custom", "recipe"])("rejects the %s type", (typeName) => {
     expect(createErrors({ typeName } as unknown as Partial<CreateItemInput>)).toEqual([
       ["typeName", "Choose an item type"],
     ]);
+  });
+
+  it.each(["file", "image"] as const)("requires an uploaded file for the %s type", (typeName) => {
+    expect(createErrors({ typeName })).toEqual([["file", "Upload a file first"]]);
+  });
+
+  it("accepts a file item with its upload", () => {
+    const result = createItemSchema.safeParse({
+      ...CREATE_INPUT,
+      typeName: "file",
+      file: { key: "uploads/user-1/abc.pdf", fileName: "guide.pdf", fileSize: 2048 },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it("rejects an upload over the largest allowed size", () => {
+    const errors = createErrors({
+      typeName: "file",
+      file: { key: "uploads/user-1/abc.pdf", fileName: "guide.pdf", fileSize: 10 * 1024 * 1024 + 1 },
+    });
+    expect(errors.map(([path]) => path)).toEqual(["file"]);
   });
 
   it("requires a URL for links, treating a blank one as missing", () => {

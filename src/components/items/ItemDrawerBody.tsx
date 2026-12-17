@@ -1,10 +1,11 @@
 "use client";
 
-import { ExternalLink, File, Folder } from "lucide-react";
+import { ExternalLink, Folder } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { TagList } from "@/components/dashboard/TagList";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { ItemFileContent } from "@/components/items/ItemFileContent";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,12 +18,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
   day: "numeric",
   year: "numeric",
 });
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
 
 function DrawerSection({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -55,15 +50,7 @@ function ItemContent({ item }: { item: ItemDetail }) {
     );
   }
   if (item.contentType === "FILE" && item.fileName) {
-    return (
-      <div className="flex items-center gap-3 rounded-lg border bg-background px-4 py-3">
-        <File className="size-4 shrink-0 text-muted-foreground" />
-        <span className="min-w-0 flex-1 truncate">{item.fileName}</span>
-        {item.fileSize !== null && (
-          <span className="shrink-0 text-xs text-muted-foreground">{formatFileSize(item.fileSize)}</span>
-        )}
-      </div>
-    );
+    return <ItemFileContent item={item} />;
   }
   if (item.content) {
     if (getItemTypeFields(item.typeName).language) {

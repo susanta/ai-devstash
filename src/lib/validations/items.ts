@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { CREATABLE_ITEM_TYPES } from "@/lib/constants/item-types";
+import { CREATABLE_ITEM_TYPES, getItemTypeFields } from "@/lib/constants/item-types";
+import { UPLOAD_RULES } from "@/lib/uploads";
 import { isSafeHttpUrl } from "@/lib/url";
 
 export const ITEM_TITLE_MAX_LENGTH = 200;
@@ -59,14 +60,29 @@ export const updateItemSchema = z.object({
 export type UpdateItemInput = z.input<typeof updateItemSchema>;
 export type UpdateItemData = z.output<typeof updateItemSchema>;
 
-/** New item dialog: the same field rules as editing, plus the type; links need a URL. */
+/** A file already stored by `POST /api/upload`; the action also checks the key is the user's. */
+const uploadedFileSchema = z.object({
+  key: z.string().min(1).max(300),
+  fileName: z.string().trim().min(1).max(200),
+  fileSize: z.number().int().positive().max(UPLOAD_RULES.file.maxBytes),
+});
+
+/**
+ * New item dialog: the same field rules as editing, plus the type; links need a URL,
+ * files and images need an uploaded file.
+ */
 export const createItemSchema = updateItemSchema
   .extend({
     typeName: z.enum(CREATABLE_ITEM_TYPES, "Choose an item type"),
+    file: uploadedFileSchema.nullish().transform((value) => value ?? null),
   })
   .refine((data) => data.typeName !== "link" || data.url !== null, {
     message: "URL is required",
     path: ["url"],
+  })
+  .refine((data) => !getItemTypeFields(data.typeName).file || data.file !== null, {
+    message: "Upload a file first",
+    path: ["file"],
   });
 
 export type CreateItemInput = z.input<typeof createItemSchema>;

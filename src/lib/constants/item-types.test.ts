@@ -9,15 +9,13 @@ import {
 } from "@/lib/constants/item-types";
 
 describe("isCreatableItemType", () => {
-  it("accepts the five creatable system types", () => {
-    for (const typeName of ["snippet", "prompt", "command", "note", "link"]) {
+  it("accepts all seven system types, including the upload types", () => {
+    for (const typeName of ["snippet", "prompt", "command", "note", "link", "file", "image"]) {
       expect(isCreatableItemType(typeName)).toBe(true);
     }
   });
 
-  it("rejects upload types and unknown or custom types", () => {
-    expect(isCreatableItemType("file")).toBe(false);
-    expect(isCreatableItemType("image")).toBe(false);
+  it("rejects unknown or custom types", () => {
     expect(isCreatableItemType("recipe")).toBe(false);
     expect(isCreatableItemType("")).toBe(false);
   });
@@ -52,14 +50,14 @@ describe("getItemTypeLabel", () => {
 
 describe("getItemTypeFields", () => {
   it.each([
-    ["snippet", { content: true, language: true, url: false }],
-    ["prompt", { content: true, language: false, url: false }],
-    ["command", { content: true, language: true, url: false }],
-    ["note", { content: true, language: false, url: false }],
-    ["link", { content: false, language: false, url: true }],
-    ["file", { content: false, language: false, url: false }],
-    ["image", { content: false, language: false, url: false }],
-    ["custom", { content: false, language: false, url: false }],
+    ["snippet", { content: true, language: true, url: false, file: false }],
+    ["prompt", { content: true, language: false, url: false, file: false }],
+    ["command", { content: true, language: true, url: false, file: false }],
+    ["note", { content: true, language: false, url: false, file: false }],
+    ["link", { content: false, language: false, url: true, file: false }],
+    ["file", { content: false, language: false, url: false, file: true }],
+    ["image", { content: false, language: false, url: false, file: true }],
+    ["custom", { content: false, language: false, url: false, file: false }],
   ])("returns the editable fields for %s", (typeName, expected) => {
     expect(getItemTypeFields(typeName)).toEqual(expected);
   });

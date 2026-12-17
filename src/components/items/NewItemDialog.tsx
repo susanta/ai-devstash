@@ -2,12 +2,21 @@
 
 import { Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition, type SubmitEvent, type TransitionStartFunction } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useTransition,
+  type SubmitEvent,
+  type TransitionStartFunction,
+} from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
 import { CodeEditor } from "@/components/items/CodeEditor";
+import { FileUpload } from "@/components/items/FileUpload";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Button } from "@/components/ui/button";
@@ -30,8 +39,11 @@ import {
   getItemTypeFields,
   type CreatableItemType,
 } from "@/lib/constants/item-types";
+import { discardUpload } from "@/lib/upload-client";
+import { isUploadKind } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 import { createItemSchema, parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
+import type { UploadedFile } from "@/types/item";
 
 interface FormValues {
   title: string;
@@ -45,7 +57,11 @@ interface FormValues {
 const EMPTY_VALUES: FormValues = { title: "", description: "", content: "", language: "", url: "", tags: "" };
 
 /** Builds the action input; fields the chosen type doesn't have are sent as null. */
-function toCreateItemInput(typeName: CreatableItemType, values: FormValues): CreateItemInput {
+function toCreateItemInput(
+  typeName: CreatableItemType,
+  values: FormValues,
+  file: UploadedFile | null,
+): CreateItemInput {
   const fields = getItemTypeFields(typeName);
   return {
     typeName,
@@ -54,8 +70,37 @@ function toCreateItemInput(typeName: CreatableItemType, values: FormValues): Cre
     content: fields.content ? values.content : null,
     language: fields.language ? values.language : null,
     url: fields.url ? values.url : null,
+    file: fields.file ? file : null,
     tags: parseTagsInput(values.tags),
   };
+}
+
+/**
+ * The dialog's uploaded file. A file that never became an item (type switched, dialog
+ * closed) is discarded from R2; `markCreated` keeps it once the item exists.
+ */
+function useDraftUpload() {
+  const [file, setFile] = useState<UploadedFile | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const draftRef = useRef<UploadedFile | null>(null);
+
+  useEffect(() => {
+    draftRef.current = file;
+  }, [file]);
+  useEffect(() => () => {
+    if (draftRef.current) discardUpload(draftRef.current.key);
+  }, []);
+
+  function clear() {
+    if (file) discardUpload(file.key);
+    setFile(null);
+  }
+
+  function markCreated() {
+    draftRef.current = null;
+  }
+
+  return { file, setFile, uploading, setUploading, clear, markCreated };
 }
 
 interface TypePickerProps {
@@ -109,13 +154,15 @@ function NewItemForm({ defaultType, isPending, startTransition, onCreated }: New
   const [typeName, setTypeName] = useState<CreatableItemType>(defaultType);
   const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [fieldErrors, setFieldErrors] = useState<CreateItemFieldErrors>({});
+  const upload = useDraftUpload();
   const fields = getItemTypeFields(typeName);
+  const uploadKind = isUploadKind(typeName) ? typeName : null;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (isPending) return;
+    if (isPending || upload.uploading) return;
 
-    const input = toCreateItemInput(typeName, values);
+    const input = toCreateItemInput(typeName, values, upload.file);
     const parsed = createItemSchema.safeParse(input);
     if (!parsed.success) {
       setFieldErrors(z.flattenError(parsed.error).fieldErrors);
@@ -130,6 +177,7 @@ function NewItemForm({ defaultType, isPending, startTransition, onCreated }: New
         toast.error(result.error);
         return;
       }
+      upload.markCreated();
       toast.success("Item created");
       onCreated();
       router.refresh();
@@ -159,10 +207,27 @@ function NewItemForm({ defaultType, isPending, startTransition, onCreated }: New
           value={typeName}
           disabled={isPending}
           onChange={(next) => {
+            if (next !== typeName) upload.clear();
             setTypeName(next);
             setFieldErrors({});
           }}
         />
+
+        {uploadKind && (
+          <Field id={`${formId}-file`} label={uploadKind === "image" ? "Image" : "File"} errors={fieldErrors.file}>
+            <FileUpload
+              key={uploadKind}
+              id={`${formId}-file`}
+              kind={uploadKind}
+              value={upload.file}
+              onChange={upload.setFile}
+              onUploadingChange={upload.setUploading}
+              disabled={isPending}
+              invalid={Boolean(fieldErrors.file?.length)}
+              describedBy={fieldErrors.file?.length ? `${formId}-file-error` : undefined}
+            />
+          </Field>
+        )}
 
         <Field id={`${formId}-title`} label="Title" errors={fieldErrors.title}>
           <Input {...inputProps("title")} required autoFocus />
@@ -215,8 +280,8 @@ function NewItemForm({ defaultType, isPending, startTransition, onCreated }: New
       </div>
 
       <DialogFooter>
-        <Button type="submit" disabled={isPending}>
-          {isPending ? "Creating…" : "Create item"}
+        <Button type="submit" disabled={isPending || upload.uploading}>
+          {isPending ? "Creating…" : upload.uploading ? "Uploading…" : "Create item"}
         </Button>
       </DialogFooter>
     </form>
@@ -244,7 +309,7 @@ export function NewItemDialog({ defaultType = "snippet", triggerLabel }: NewItem
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New item</DialogTitle>
-          <DialogDescription>Save a snippet, prompt, command, note or link.</DialogDescription>
+          <DialogDescription>Save a snippet, prompt, command, note, link, file or image.</DialogDescription>
         </DialogHeader>
         <NewItemForm
           defaultType={defaultType}

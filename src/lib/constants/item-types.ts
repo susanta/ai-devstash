@@ -72,8 +72,8 @@ export const ITEM_TYPE_BORDER_COLORS: Record<string, string> = {
 /** Item types that require a Pro subscription */
 export const PRO_ITEM_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
 
-/** System types that can be created from the New item dialog (File and Image need uploads). */
-export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link"] as const;
+/** System types that can be created from the New item dialog (file and image via upload). */
+export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link", "file", "image"] as const;
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];
 
 /** Whether items of this type can be created from the New item dialog. */
@@ -87,11 +87,15 @@ const CONTENT_TYPES: ReadonlySet<string> = new Set(["snippet", "prompt", "comman
 const LANGUAGE_TYPES: ReadonlySet<string> = new Set(["snippet", "command"]);
 /** Types that store a URL. */
 const URL_TYPES: ReadonlySet<string> = new Set(["link"]);
+/** Types whose item is an uploaded file stored in R2. */
+const FILE_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
 
 export interface ItemTypeFields {
   content: boolean;
   language: boolean;
   url: boolean;
+  /** An uploaded file (set when the item is created, not edited afterwards). */
+  file: boolean;
 }
 
 /** Which type-specific fields an item of this type shows in the edit form and accepts on save. */
@@ -100,6 +104,7 @@ export function getItemTypeFields(typeName: string): ItemTypeFields {
     content: CONTENT_TYPES.has(typeName),
     language: LANGUAGE_TYPES.has(typeName),
     url: URL_TYPES.has(typeName),
+    file: FILE_TYPES.has(typeName),
   };
 }
 
