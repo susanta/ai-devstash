@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
+import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { Button } from "@/components/ui/button";
 import {
@@ -94,16 +95,17 @@ function TypePicker({ labelId, value, onChange, disabled }: TypePickerProps) {
 }
 
 interface NewItemFormProps {
+  defaultType: CreatableItemType;
   isPending: boolean;
   startTransition: TransitionStartFunction;
   onCreated: () => void;
 }
 
 /** The dialog's form; it unmounts when the dialog closes, so each opening starts empty. */
-function NewItemForm({ isPending, startTransition, onCreated }: NewItemFormProps) {
+function NewItemForm({ defaultType, isPending, startTransition, onCreated }: NewItemFormProps) {
   const router = useRouter();
   const formId = useId();
-  const [typeName, setTypeName] = useState<CreatableItemType>("snippet");
+  const [typeName, setTypeName] = useState<CreatableItemType>(defaultType);
   const [values, setValues] = useState<FormValues>(EMPTY_VALUES);
   const [fieldErrors, setFieldErrors] = useState<CreateItemFieldErrors>({});
   const fields = getItemTypeFields(typeName);
@@ -177,12 +179,23 @@ function NewItemForm({ isPending, startTransition, onCreated }: NewItemFormProps
 
         {fields.content && (
           <Field id={`${formId}-content`} label="Content" errors={fieldErrors.content}>
-            <Textarea
-              {...inputProps("content")}
-              rows={8}
-              spellCheck={false}
-              className="max-h-[40vh] font-mono text-xs"
-            />
+            {fields.language ? (
+              <CodeEditor
+                value={values.content}
+                language={values.language}
+                onChange={(content) => setValues((current) => ({ ...current, content }))}
+                readOnly={isPending}
+                ariaLabel="Content"
+                invalid={Boolean(fieldErrors.content?.length)}
+              />
+            ) : (
+              <Textarea
+                {...inputProps("content")}
+                rows={8}
+                spellCheck={false}
+                className="max-h-[40vh] font-mono text-xs"
+              />
+            )}
           </Field>
         )}
 
@@ -206,8 +219,15 @@ function NewItemForm({ isPending, startTransition, onCreated }: NewItemFormProps
   );
 }
 
-/** Top bar "New item" button and its create dialog. */
-export function NewItemDialog() {
+interface NewItemDialogProps {
+  /** Type selected when the dialog opens; the picker can still change it. */
+  defaultType?: CreatableItemType;
+  /** Trigger text; when omitted the trigger reads "New item" and hides its text on small screens. */
+  triggerLabel?: string;
+}
+
+/** "New item" button (top bar, or a type-specific add button) and its create dialog. */
+export function NewItemDialog({ defaultType = "snippet", triggerLabel }: NewItemDialogProps) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
 
@@ -215,14 +235,19 @@ export function NewItemDialog() {
     <Dialog open={open} onOpenChange={(next) => !isPending && setOpen(next)}>
       <DialogTrigger render={<Button size="lg" />}>
         <Plus />
-        <span className="hidden sm:inline">New item</span>
+        {triggerLabel ? <span>{triggerLabel}</span> : <span className="hidden sm:inline">New item</span>}
       </DialogTrigger>
       <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>New item</DialogTitle>
           <DialogDescription>Save a snippet, prompt, command, note or link.</DialogDescription>
         </DialogHeader>
-        <NewItemForm isPending={isPending} startTransition={startTransition} onCreated={() => setOpen(false)} />
+        <NewItemForm
+          defaultType={defaultType}
+          isPending={isPending}
+          startTransition={startTransition}
+          onCreated={() => setOpen(false)}
+        />
       </DialogContent>
     </Dialog>
   );

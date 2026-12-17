@@ -5,6 +5,7 @@ import { useActionState, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { updateItemFromForm, type UpdateItemFieldErrors, type UpdateItemResult } from "@/actions/items";
+import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemCollectionsSection, ItemDetailsList } from "@/components/items/ItemDrawerBody";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
@@ -50,6 +51,8 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
   const formId = useId();
   const [values, setValues] = useState(() => toFormValues(item));
   const fields = getItemTypeFields(item.typeName);
+  // Types with a language field (snippet, command) are code and get the Monaco editor.
+  const isCodeType = fields.language;
 
   // The form posts FormData to the `updateItemFromForm` server action; the wrapper
   // only reacts to its result (toast, back to view mode, refresh the card lists).
@@ -114,12 +117,24 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
 
         {fields.content && (
           <Field id={`${formId}-content`} label="Content" errors={fieldErrors.content}>
-            <Textarea
-              {...inputProps("content")}
-              rows={10}
-              spellCheck={false}
-              className="max-h-[50vh] font-mono text-xs"
-            />
+            {isCodeType ? (
+              <CodeEditor
+                name="content"
+                value={values.content}
+                language={values.language}
+                onChange={(content) => setValues((current) => ({ ...current, content }))}
+                readOnly={isSaving}
+                ariaLabel="Content"
+                invalid={Boolean(fieldErrors.content?.length)}
+              />
+            ) : (
+              <Textarea
+                {...inputProps("content")}
+                rows={10}
+                spellCheck={false}
+                className="max-h-[50vh] font-mono text-xs"
+              />
+            )}
           </Field>
         )}
 
