@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SectionHeader } from "@/components/dashboard/SectionHeader";
 import { TagList } from "@/components/dashboard/TagList";
 import { TypeIcon } from "@/components/dashboard/TypeIcon";
+import { CardCopyButton } from "@/components/items/CardCopyButton";
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { ITEM_TYPE_RING_COLORS } from "@/lib/constants/item-types";
 import { formatShortDate } from "@/lib/dashboard";
@@ -26,7 +27,10 @@ function PinnedItemCard({ item }: { item: DashboardItem }) {
               {item.description}
             </p>
           </div>
-          {item.isFavorite && <Star className="size-4 shrink-0 fill-note text-note" />}
+          <div className="flex shrink-0 items-center gap-1.5">
+            {item.copyText && <CardCopyButton value={item.copyText} title={item.title} />}
+            {item.isFavorite && <Star className="size-4 fill-note text-note" />}
+          </div>
         </div>
         {item.preview && (
           <pre className="relative max-h-32 overflow-hidden rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed after:absolute after:inset-x-0 after:bottom-0 after:h-10 after:bg-linear-to-t after:from-background">

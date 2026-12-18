@@ -19,6 +19,8 @@ export interface DashboardItem {
   description: string | null;
   /** Text content, URL or file name — whatever best previews the item */
   preview: string | null;
+  /** Text content or URL for quick copy; null for file and image items */
+  copyText: string | null;
   /** Original name and size in bytes of an uploaded file (file and image items) */
   fileName: string | null;
   fileSize: number | null;
@@ -58,6 +60,7 @@ function toDashboardItem({ content, url, itemType, tags, ...item }: DashboardIte
   return {
     ...item,
     preview: content ?? url ?? item.fileName,
+    copyText: content ?? url,
     typeName: itemType.name,
     tags: tags.map((tag) => tag.name),
   };
