@@ -7,17 +7,16 @@ import { ItemGrid, ItemGridSkeleton } from "@/components/items/ItemGrid";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
-import { getItemTypeLabel, isCreatableItemType } from "@/lib/constants/item-types";
+import { getItemTypeLabel, getItemTypeNameFromSlug, isCreatableItemType } from "@/lib/constants/item-types";
 import { getItemsByType, getItemTypeBySlug } from "@/lib/db/items";
 
 const SKELETON_CARD_COUNT = 6;
 
-async function ItemsContent({ params }: { params: PageProps<"/items/[type]">["params"] }) {
+async function ItemsContent({ slug }: { slug: string }) {
   const session = await auth();
   const userId = session?.user?.id;
   if (!userId) redirect(SIGN_IN_PATH);
 
-  const { type: slug } = await params;
   const itemType = await getItemTypeBySlug(userId, slug);
   if (!itemType) notFound();
 
@@ -45,7 +44,7 @@ async function ItemsContent({ params }: { params: PageProps<"/items/[type]">["pa
   );
 }
 
-function ItemsContentSkeleton() {
+function ItemsContentSkeleton({ gallery }: { gallery: boolean }) {
   return (
     <>
       <header className="flex items-center gap-3">
@@ -55,16 +54,28 @@ function ItemsContentSkeleton() {
           <Skeleton className="h-4 w-16" />
         </div>
       </header>
-      <ItemGridSkeleton count={SKELETON_CARD_COUNT} />
+      <ItemGridSkeleton count={SKELETON_CARD_COUNT} gallery={gallery} />
     </>
+  );
+}
+
+// Reads the slug inside Suspense (Cache Components) so the inner fallback can match the type's cards.
+async function ItemsSection({ params }: { params: PageProps<"/items/[type]">["params"] }) {
+  const { type: slug } = await params;
+  const gallery = getItemTypeNameFromSlug(slug) === "image";
+
+  return (
+    <Suspense fallback={<ItemsContentSkeleton gallery={gallery} />}>
+      <ItemsContent slug={slug} />
+    </Suspense>
   );
 }
 
 export default function ItemsPage({ params }: PageProps<"/items/[type]">) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-      <Suspense fallback={<ItemsContentSkeleton />}>
-        <ItemsContent params={params} />
+      <Suspense fallback={<ItemsContentSkeleton gallery={false} />}>
+        <ItemsSection params={params} />
       </Suspense>
     </div>
   );
