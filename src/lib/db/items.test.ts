@@ -5,8 +5,9 @@ const mocks = vi.hoisted(() => {
   return {
     tx,
     prisma: {
-      item: { findFirst: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+      item: { findFirst: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
       itemType: { findFirst: vi.fn() },
+      $queryRaw: vi.fn(),
       $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
     },
   };
@@ -15,10 +16,14 @@ const mocks = vi.hoisted(() => {
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
 import {
+  PREVIEW_MAX_CHARS,
   createItem,
   deleteItem,
+  getContentPreviews,
+  getItemCopyText,
   getItemDetail,
   getItemFile,
+  getItemsByType,
   getOwnedItemTypeName,
   updateItem,
 } from "@/lib/db/items";
@@ -297,6 +302,95 @@ describe("deleteItem", () => {
     mocks.prisma.item.deleteMany.mockRejectedValue(new Error("connection lost"));
 
     await expect(deleteItem("user-1", "item-1")).rejects.toThrow("connection lost");
+  });
+});
+
+describe("getContentPreviews", () => {
+  it("skips the database when there are no items", async () => {
+    expect(await getContentPreviews([])).toEqual(new Map());
+    expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("cuts content to the preview length in SQL and maps it by item id", async () => {
+    mocks.prisma.$queryRaw.mockResolvedValue([{ id: "item-1", preview: "const a = 1;" }]);
+
+    const previews = await getContentPreviews(["item-1", "item-2"]);
+
+    const [, maxChars, ids] = mocks.prisma.$queryRaw.mock.calls[0];
+    expect(maxChars).toBe(PREVIEW_MAX_CHARS);
+    expect(ids).toEqual(["item-1", "item-2"]);
+    expect(previews).toEqual(new Map([["item-1", "const a = 1;"]]));
+  });
+});
+
+describe("getItemsByType", () => {
+  const LIST_ROW = {
+    id: "item-1",
+    title: "useDebounce hook",
+    description: null,
+    url: null,
+    fileName: null,
+    fileSize: null,
+    isFavorite: false,
+    isPinned: false,
+    createdAt: new Date("2026-02-12T10:00:00.000Z"),
+    updatedAt: new Date("2026-03-01T08:30:00.000Z"),
+    itemType: { name: "snippet" },
+    tags: [{ name: "react" }],
+  };
+
+  it("never selects full content for the list", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([]);
+
+    await getItemsByType("user-1", "type-snippet");
+
+    const { where, select } = mocks.prisma.item.findMany.mock.calls[0][0];
+    expect(where).toEqual({ userId: "user-1", itemTypeId: "type-snippet" });
+    expect(select).not.toHaveProperty("content");
+  });
+
+  it("uses the content preview, and allows quick copy for text and links only", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([
+      LIST_ROW,
+      { ...LIST_ROW, id: "item-2", url: "https://a.dev", itemType: { name: "link" } },
+      { ...LIST_ROW, id: "item-3", fileName: "guide.pdf", fileSize: 10, itemType: { name: "file" } },
+    ]);
+    mocks.prisma.$queryRaw.mockResolvedValue([{ id: "item-1", preview: "export function" }]);
+
+    const items = await getItemsByType("user-1", "type-snippet");
+
+    expect(items.map(({ preview, canCopy }) => ({ preview, canCopy }))).toEqual([
+      { preview: "export function", canCopy: true },
+      { preview: "https://a.dev", canCopy: true },
+      { preview: "guide.pdf", canCopy: false },
+    ]);
+    expect(items[0]).toMatchObject({ typeName: "snippet", tags: ["react"] });
+  });
+});
+
+describe("getItemCopyText", () => {
+  it("returns the full content of the user's own item", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue({ content: "full content", url: null });
+
+    expect(await getItemCopyText("user-1", "item-1")).toBe("full content");
+    expect(mocks.prisma.item.findFirst).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      select: { content: true, url: true },
+    });
+  });
+
+  it("falls back to the URL for links", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue({ content: null, url: "https://a.dev" });
+
+    expect(await getItemCopyText("user-1", "item-1")).toBe("https://a.dev");
+  });
+
+  it("returns null when the item is missing, not theirs or has nothing to copy", async () => {
+    mocks.prisma.item.findFirst.mockResolvedValue(null);
+    expect(await getItemCopyText("user-1", "item-1")).toBeNull();
+
+    mocks.prisma.item.findFirst.mockResolvedValue({ content: "", url: null });
+    expect(await getItemCopyText("user-1", "item-1")).toBeNull();
   });
 });
 

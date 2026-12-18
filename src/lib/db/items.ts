@@ -17,10 +17,10 @@ export interface DashboardItem {
   id: string;
   title: string;
   description: string | null;
-  /** Text content, URL or file name — whatever best previews the item */
+  /** Start of the text content, URL or file name — whatever best previews the item */
   preview: string | null;
-  /** Text content or URL for quick copy; null for file and image items */
-  copyText: string | null;
+  /** Whether quick copy has text or a URL to copy (false for file and image items) */
+  canCopy: boolean;
   /** Original name and size in bytes of an uploaded file (file and image items) */
   fileName: string | null;
   fileSize: number | null;
@@ -32,11 +32,14 @@ export interface DashboardItem {
   tags: string[];
 }
 
+/** Cards clip the preview to a few lines, so only this much content is ever read for lists. */
+export const PREVIEW_MAX_CHARS = 500;
+
+// Full `content` (up to 100,000 characters) is left out: previews come from getContentPreviews.
 const dashboardItemSelect = {
   id: true,
   title: true,
   description: true,
-  content: true,
   url: true,
   fileName: true,
   fileSize: true,
@@ -56,14 +59,37 @@ const newestFirst: Prisma.ItemOrderByWithRelationInput[] = [
 
 type DashboardItemRow = Prisma.ItemGetPayload<{ select: typeof dashboardItemSelect }>;
 
-function toDashboardItem({ content, url, itemType, tags, ...item }: DashboardItemRow): DashboardItem {
+/**
+ * The first PREVIEW_MAX_CHARS characters of each item's text content, cut in the database
+ * so full content never loads for lists. Items without content are left out of the map.
+ */
+export async function getContentPreviews(itemIds: string[]): Promise<Map<string, string>> {
+  if (itemIds.length === 0) return new Map();
+
+  const rows = await prisma.$queryRaw<{ id: string; preview: string }[]>`
+    SELECT "id", LEFT("content", ${PREVIEW_MAX_CHARS}::int) AS "preview"
+    FROM "items"
+    WHERE "id" = ANY(${itemIds}) AND "content" IS NOT NULL`;
+  return new Map(rows.map((row) => [row.id, row.preview]));
+}
+
+function toDashboardItem(
+  { url, itemType, tags, ...item }: DashboardItemRow,
+  previews: Map<string, string>,
+): DashboardItem {
+  const content = previews.get(item.id) ?? null;
   return {
     ...item,
     preview: content ?? url ?? item.fileName,
-    copyText: content ?? url,
+    canCopy: Boolean(content ?? url),
     typeName: itemType.name,
     tags: tags.map((tag) => tag.name),
   };
+}
+
+async function toDashboardItems(rows: DashboardItemRow[]): Promise<DashboardItem[]> {
+  const previews = await getContentPreviews(rows.map((row) => row.id));
+  return rows.map((row) => toDashboardItem(row, previews));
 }
 
 export const getItemStats = cache(async (userId: string): Promise<ItemStats> => {
@@ -113,7 +139,7 @@ export const getPinnedItems = cache(
       take: limit,
       select: dashboardItemSelect,
     });
-    return items.map(toDashboardItem);
+    return toDashboardItems(items);
   },
 );
 
@@ -143,7 +169,7 @@ export const getItemsByType = cache(
       orderBy: [{ isPinned: "desc" }, ...newestFirst],
       select: dashboardItemSelect,
     });
-    return items.map(toDashboardItem);
+    return toDashboardItems(items);
   },
 );
 
@@ -189,6 +215,15 @@ export async function getItemDetail(userId: string, itemId: string): Promise<Ite
     select: itemDetailSelect,
   });
   return item ? toItemDetail(item) : null;
+}
+
+/** Full text content or URL of one of the user's items for quick copy; null if none or not theirs. */
+export async function getItemCopyText(userId: string, itemId: string): Promise<string | null> {
+  const item = await prisma.item.findFirst({
+    where: { id: itemId, userId },
+    select: { content: true, url: true },
+  });
+  return item?.content || item?.url || null;
 }
 
 /** The type name of one of the user's items; null if missing or not theirs. */
@@ -324,6 +359,6 @@ export const getRecentItems = cache(
       take: limit,
       select: dashboardItemSelect,
     });
-    return items.map(toDashboardItem);
+    return toDashboardItems(items);
   },
 );

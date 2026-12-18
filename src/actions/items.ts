@@ -2,11 +2,12 @@
 
 import { z } from "zod";
 
-import { auth } from "@/auth";
+import { getSessionUserId } from "@/lib/auth/session";
 import { getItemTypeFields } from "@/lib/constants/item-types";
 import {
   createItem as createItemInDb,
   deleteItem as deleteItemInDb,
+  getItemCopyText as getItemCopyTextInDb,
   getOwnedItemTypeName,
   updateItem as updateItemInDb,
   type ItemUpdate,
@@ -45,6 +46,11 @@ export type CreateItemResult =
 
 export type DeleteItemResult = { success: true; data: { id: string } } | { success: false; error: string };
 
+export type ItemCopyTextResult = { success: true; data: { text: string } } | { success: false; error: string };
+
+const COPY_ITEM_ERROR = "Could not copy this item. Please try again.";
+const NOTHING_TO_COPY_ERROR = "This item has nothing to copy.";
+
 /** Keeps only the fields this item's type has, so e.g. a link can't be given content. */
 function toItemUpdate(typeName: string, data: UpdateItemData): ItemUpdate {
   const fields = getItemTypeFields(typeName);
@@ -60,8 +66,7 @@ function toItemUpdate(typeName: string, data: UpdateItemData): ItemUpdate {
 
 /** Creates an item from the New item dialog and returns it. */
 export async function createItem(input: CreateItemInput): Promise<CreateItemResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
   const parsed = createItemSchema.safeParse(input);
@@ -106,8 +111,7 @@ async function removeStoredFile(key: string): Promise<void> {
 
 /** Saves edits from the item drawer and returns the updated item. */
 export async function updateItem(itemId: string, input: UpdateItemInput): Promise<UpdateItemResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
   const parsed = updateItemSchema.safeParse(input);
@@ -134,8 +138,7 @@ export async function updateItem(itemId: string, input: UpdateItemInput): Promis
 
 /** Deletes one of the signed-in user's items from the item drawer. */
 export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
   if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
@@ -148,6 +151,23 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   } catch (error) {
     console.error("Delete item failed", error);
     return { success: false, error: DELETE_ITEM_ERROR };
+  }
+}
+
+/** Full text content or URL of one of the user's items, fetched when a card's copy button is clicked. */
+export async function getItemCopyText(itemId: string): Promise<ItemCopyTextResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+
+  try {
+    const text = await getItemCopyTextInDb(userId, itemId);
+    if (!text) return { success: false, error: NOTHING_TO_COPY_ERROR };
+    return { success: true, data: { text } };
+  } catch (error) {
+    console.error("Loading item copy text failed", error);
+    return { success: false, error: COPY_ITEM_ERROR };
   }
 }
 

@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   updateItem: vi.fn(),
   deleteItem: vi.fn(),
   createItem: vi.fn(),
+  getItemCopyText: vi.fn(),
   deleteFromR2: vi.fn(),
 }));
 
@@ -16,9 +17,10 @@ vi.mock("@/lib/db/items", () => ({
   updateItem: mocks.updateItem,
   deleteItem: mocks.deleteItem,
   createItem: mocks.createItem,
+  getItemCopyText: mocks.getItemCopyText,
 }));
 
-import { createItem, deleteItem, updateItem, updateItemFromForm } from "@/actions/items";
+import { createItem, deleteItem, getItemCopyText, updateItem, updateItemFromForm } from "@/actions/items";
 import type { CreateItemInput, UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetail } from "@/types/item";
 
@@ -37,6 +39,11 @@ function signInAs(userId: string | null) {
   mocks.auth.mockResolvedValue(userId ? { user: { id: userId } } : null);
 }
 
+/** A session whose refresh token was revoked (e.g. after a password reset): still has a user id. */
+function signInWithRevokedSession() {
+  mocks.auth.mockResolvedValue({ user: { id: "user-1" }, error: "RefreshTokenError" });
+}
+
 describe("updateItem", () => {
   beforeEach(() => {
     signInAs("user-1");
@@ -51,6 +58,15 @@ describe("updateItem", () => {
 
     expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
     expect(mocks.getOwnedItemTypeName).not.toHaveBeenCalled();
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    signInWithRevokedSession();
+
+    const result = await updateItem("item-1", INPUT);
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
     expect(mocks.updateItem).not.toHaveBeenCalled();
   });
 
@@ -184,6 +200,15 @@ describe("createItem", () => {
 
   it("refuses when signed out", async () => {
     signInAs(null);
+
+    const result = await createItem(CREATE_INPUT);
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.createItem).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    signInWithRevokedSession();
 
     const result = await createItem(CREATE_INPUT);
 
@@ -337,6 +362,15 @@ describe("deleteItem", () => {
     expect(mocks.deleteItem).not.toHaveBeenCalled();
   });
 
+  it("refuses a session whose refresh token was revoked", async () => {
+    signInWithRevokedSession();
+
+    const result = await deleteItem("item-1");
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.deleteItem).not.toHaveBeenCalled();
+  });
+
   it("refuses an empty item id without touching the database", async () => {
     const result = await deleteItem("");
 
@@ -387,5 +421,61 @@ describe("deleteItem", () => {
     const result = await deleteItem("item-1");
 
     expect(result).toEqual({ success: false, error: "Could not delete this item. Please try again." });
+  });
+});
+
+describe("getItemCopyText", () => {
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.getItemCopyText.mockResolvedValue("console.log(1);");
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    const result = await getItemCopyText("item-1");
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.getItemCopyText).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    signInWithRevokedSession();
+
+    const result = await getItemCopyText("item-1");
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.getItemCopyText).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty item id without touching the database", async () => {
+    const result = await getItemCopyText("");
+
+    expect(result).toEqual({ success: false, error: "This item no longer exists." });
+    expect(mocks.getItemCopyText).not.toHaveBeenCalled();
+  });
+
+  it("returns the full text of the user's own item", async () => {
+    const result = await getItemCopyText("item-1");
+
+    expect(mocks.getItemCopyText).toHaveBeenCalledWith("user-1", "item-1");
+    expect(result).toEqual({ success: true, data: { text: "console.log(1);" } });
+  });
+
+  it("reports nothing to copy for missing, foreign or empty items", async () => {
+    mocks.getItemCopyText.mockResolvedValue(null);
+
+    const result = await getItemCopyText("someone-elses-item");
+
+    expect(result).toEqual({ success: false, error: "This item has nothing to copy." });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.getItemCopyText.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await getItemCopyText("item-1");
+
+    expect(result).toEqual({ success: false, error: "Could not copy this item. Please try again." });
   });
 });

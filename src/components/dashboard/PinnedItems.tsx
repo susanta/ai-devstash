@@ -28,7 +28,7 @@ function PinnedItemCard({ item }: { item: DashboardItem }) {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {item.copyText && <CardCopyButton value={item.copyText} title={item.title} />}
+            {item.canCopy && <CardCopyButton itemId={item.id} title={item.title} />}
             {item.isFavorite && <Star className="size-4 fill-note text-note" />}
           </div>
         </div>

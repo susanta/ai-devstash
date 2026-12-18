@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
+import { getSessionUserId } from "@/lib/auth/session";
 import { isFileKeyInUse } from "@/lib/db/items";
 import { deleteFromR2, uploadToR2 } from "@/lib/r2";
 import { checkRateLimit, getRateLimitMessage, getRetryAfterSeconds } from "@/lib/rate-limit";
@@ -30,8 +30,7 @@ function error(message: string, status: number, headers?: HeadersInit) {
  * Body: multipart form with `file` and `kind` ("image" or "file").
  */
 export async function POST(request: Request) {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) return error("You need to be signed in to upload files.", 401);
 
   const limit = await checkRateLimit("upload", userId);
@@ -81,8 +80,7 @@ export async function POST(request: Request) {
  * created). Only the user's own keys, and never one an item already uses. Body: `{ key }`.
  */
 export async function DELETE(request: Request) {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) return error("Unauthorized", 401);
 
   let key: unknown;

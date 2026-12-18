@@ -187,7 +187,7 @@ function CollectionsGroupsSkeleton() {
 
 async function UserArea() {
   const session = await auth();
-  if (!session?.user) return null;
+  if (!session?.user || session.error) return null;
 
   const { id, name, email, image } = session.user;
   const isPro = await getUserIsPro(id);

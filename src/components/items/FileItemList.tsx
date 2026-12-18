@@ -33,7 +33,7 @@ const LIST_CLASSES = "overflow-hidden rounded-xl border bg-card";
 
 function FileRow({ item }: { item: DashboardItem }) {
   const Icon = FILE_ICONS[getFileIconKind(item.fileName)];
-  const size = item.fileSize !== null ? formatFileSize(item.fileSize) : "â€”";
+  const size = item.fileSize !== null ? formatFileSize(item.fileSize) : "—";
   const uploaded = formatShortDate(item.createdAt);
 
   return (
@@ -57,7 +57,7 @@ function FileRow({ item }: { item: DashboardItem }) {
                 <p className="truncate text-xs text-muted-foreground">{item.fileName}</p>
               )}
               <p className="text-xs text-muted-foreground sm:hidden">
-                {size} Â· {uploaded}
+                {size} · {uploaded}
               </p>
             </div>
           </div>

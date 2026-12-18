@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
+import { getSessionUserId } from "@/lib/auth/session";
 import { getItemFile } from "@/lib/db/items";
 import { getFromR2 } from "@/lib/r2";
 import { buildContentDisposition, getContentTypeForFileName } from "@/lib/uploads";
@@ -20,8 +20,7 @@ const FILE_SECURITY_HEADERS = {
  * bucket). Downloads by default; `?inline=1` shows images in place, e.g. the drawer preview.
  */
 export async function GET(request: Request, { params }: RouteContext<"/api/items/[id]/download">) {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await params;

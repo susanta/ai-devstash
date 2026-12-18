@@ -2,10 +2,11 @@
 
 import { z } from "zod";
 
-import { auth, signOut } from "@/auth";
+import { signOut } from "@/auth";
 import { PASSWORD_RESET_IDENTIFIER_PREFIX } from "@/lib/auth/constants";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { PASSWORD_RESET_SUCCESS_PARAM, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { getSessionUserId } from "@/lib/auth/session";
 import { DEMO_USER_EMAIL } from "@/lib/db/users";
 import { prisma } from "@/lib/prisma";
 import { changePasswordSchema } from "@/lib/validations/auth";
@@ -24,11 +25,6 @@ export interface DeleteAccountResult {
 const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const CHANGE_PASSWORD_ERROR = "Could not change your password. Please try again.";
 const DELETE_ACCOUNT_ERROR = "Could not delete your account. Please try again.";
-
-async function getSessionUserId(): Promise<string | null> {
-  const session = await auth();
-  return session?.user?.id ?? null;
-}
 
 /**
  * Checks the current password, saves the new one and revokes every refresh token,

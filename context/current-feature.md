@@ -2,13 +2,25 @@
 
 ## Status
 
-Not Started
+In Progress — Fix: Code Scan High/Medium (branch `fix/code-scan-high-medium`)
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- High: a session whose refresh token was revoked or expired (`session.error`) must count as signed out in API routes, server actions and pages, not only in the proxy
+- Medium #3: list queries (`getItemsByType`, `getPinnedItems`, `getRecentItems`) stop loading full item content; quick copy fetches the full text on click
+- Medium #4: collection summaries count items and rank types in the database instead of loading every item row
+- Medium #6: garbled `—` and `·` in the file list
+- Sidebar and dashboard read the signed-in user (not the demo user), so sidebar counts match the main area
+- Dashboard welcome message shows the signed-in user's first name
 
 ## Notes
+
+- `getSessionUserId()` in `src/lib/auth/session.ts` returns null when signed out or `session.error` is set; used by every API route, server action, `/items/[type]`, `/profile` and `getCurrentUser()`; sidebar user menu hidden on an errored session
+- `getCurrentUser()` now looks up the session user by id; dashboard and sidebar follow it
+- `DashboardItem.copyText` → `canCopy`; previews are the first 500 chars (`PREVIEW_MAX_CHARS`) via `LEFT()` in `getContentPreviews`; `getItemCopyText` action + query; `copyLoadedTextToClipboard` passes the pending text to `ClipboardItem` to keep the click's user activation (Safari)
+- Collections: `_count` for `itemCount`, one grouped `$queryRaw` (`getCollectionTypeNames`) for type ranking, shared by favorites and recents
+- Raw queries checked read-only against the dev database: previews and type rankings match the old JS results
+- `src/lib/mock-data.ts` is now unused (not deleted, pending approval)
 
 <!-- Additional context, constraints, or details from spec -->
 

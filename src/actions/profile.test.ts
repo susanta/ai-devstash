@@ -58,6 +58,15 @@ describe("changePassword", () => {
     expect(mocks.prisma.user.findUnique).not.toHaveBeenCalled();
   });
 
+  it("refuses a session whose refresh token was revoked", async () => {
+    mocks.auth.mockResolvedValue({ user: { id: "user-1" }, error: "RefreshTokenError" });
+
+    const result = await changePassword(INITIAL_STATE, passwordForm());
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
   it("returns field errors for invalid input", async () => {
     const result = await changePassword(
       INITIAL_STATE,
@@ -117,6 +126,16 @@ describe("changePassword", () => {
 });
 
 describe("deleteAccount", () => {
+  it("refuses a session whose refresh token was revoked", async () => {
+    mocks.auth.mockResolvedValue({ user: { id: "user-1" }, error: "RefreshTokenError" });
+
+    const result = await deleteAccount();
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
   it("refuses to delete the demo account", async () => {
     mocks.prisma.user.findUnique.mockResolvedValue({ email: DEMO_USER_EMAIL });
 

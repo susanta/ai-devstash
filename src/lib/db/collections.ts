@@ -19,16 +19,6 @@ export interface CollectionStats {
   favoriteCollections: number;
 }
 
-function rankTypesByUsage(typeNames: string[]): string[] {
-  const counts = new Map<string, number>();
-  for (const name of typeNames) {
-    counts.set(name, (counts.get(name) ?? 0) + 1);
-  }
-  return [...counts.entries()]
-    .sort(([nameA, countA], [nameB, countB]) => countB - countA || nameA.localeCompare(nameB))
-    .map(([name]) => name);
-}
-
 export interface SidebarCollections {
   favorites: CollectionSummary[];
   /** Most recently updated non-favorite collections */
@@ -40,21 +30,60 @@ const collectionSummarySelect = {
   name: true,
   description: true,
   isFavorite: true,
-  items: { select: { item: { select: { itemType: { select: { name: true } } } } } },
+  _count: { select: { items: true } },
 } satisfies Prisma.CollectionSelect;
 
 type CollectionSummaryRow = Prisma.CollectionGetPayload<{
   select: typeof collectionSummarySelect;
 }>;
 
-function toCollectionSummary({ items, ...collection }: CollectionSummaryRow): CollectionSummary {
-  const typeNames = rankTypesByUsage(items.map(({ item }) => item.itemType.name));
+interface CollectionTypeCount {
+  collectionId: string;
+  typeName: string;
+  count: number;
+}
+
+/**
+ * Item type names per collection, most-used first (ties by name), counted in the database
+ * so the collections' items never have to be loaded.
+ */
+export async function getCollectionTypeNames(collectionIds: string[]): Promise<Map<string, string[]>> {
+  const typeNamesById = new Map<string, string[]>();
+  if (collectionIds.length === 0) return typeNamesById;
+
+  const rows = await prisma.$queryRaw<CollectionTypeCount[]>`
+    SELECT ic."collectionId", it."name" AS "typeName", COUNT(*)::int AS "count"
+    FROM "item_collections" ic
+    JOIN "items" i ON i."id" = ic."itemId"
+    JOIN "item_types" it ON it."id" = i."itemTypeId"
+    WHERE ic."collectionId" = ANY(${collectionIds})
+    GROUP BY ic."collectionId", it."name"
+    ORDER BY "count" DESC, it."name" ASC`;
+
+  for (const { collectionId, typeName } of rows) {
+    const typeNames = typeNamesById.get(collectionId) ?? [];
+    typeNames.push(typeName);
+    typeNamesById.set(collectionId, typeNames);
+  }
+  return typeNamesById;
+}
+
+function toCollectionSummary(
+  { _count, ...collection }: CollectionSummaryRow,
+  typeNamesById: Map<string, string[]>,
+): CollectionSummary {
+  const typeNames = typeNamesById.get(collection.id) ?? [];
   return {
     ...collection,
-    itemCount: items.length,
+    itemCount: _count.items,
     typeNames,
     dominantType: typeNames[0] ?? null,
   };
+}
+
+async function toCollectionSummaries(rows: CollectionSummaryRow[]): Promise<CollectionSummary[]> {
+  const typeNamesById = await getCollectionTypeNames(rows.map((row) => row.id));
+  return rows.map((row) => toCollectionSummary(row, typeNamesById));
 }
 
 export const getRecentCollections = cache(
@@ -65,7 +94,7 @@ export const getRecentCollections = cache(
       take: limit,
       select: collectionSummarySelect,
     });
-    return collections.map(toCollectionSummary);
+    return toCollectionSummaries(collections);
   },
 );
 
@@ -89,9 +118,10 @@ export const getSidebarCollections = cache(
         select: collectionSummarySelect,
       }),
     ]);
+    const summaries = await toCollectionSummaries([...favorites, ...recents]);
     return {
-      favorites: favorites.map(toCollectionSummary),
-      recents: recents.map(toCollectionSummary),
+      favorites: summaries.slice(0, favorites.length),
+      recents: summaries.slice(favorites.length),
     };
   },
 );

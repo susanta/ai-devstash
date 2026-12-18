@@ -1,12 +1,11 @@
 import { NextResponse } from "next/server";
 
-import { auth } from "@/auth";
+import { getSessionUserId } from "@/lib/auth/session";
 import { getItemDetail } from "@/lib/db/items";
 
 /** Full item detail for the item drawer. Only the signed-in user's own items are returned. */
 export async function GET(_request: Request, { params }: RouteContext<"/api/items/[id]">) {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
