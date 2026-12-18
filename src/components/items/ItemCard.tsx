@@ -3,6 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TagList } from "@/components/dashboard/TagList";
 import { TypeIcon } from "@/components/dashboard/TypeIcon";
+import { CardCopyButton } from "@/components/items/CardCopyButton";
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { ITEM_TYPE_BORDER_COLORS } from "@/lib/constants/item-types";
 import { formatShortDate } from "@/lib/dashboard";
@@ -28,7 +29,8 @@ export function ItemCard({ item }: ItemCardProps) {
             <h3 className="truncate font-medium">{item.title}</h3>
             <p className="truncate text-xs text-muted-foreground">{item.description}</p>
           </div>
-          <div className="flex shrink-0 gap-1.5">
+          <div className="flex shrink-0 items-center gap-1.5">
+            {item.copyText && <CardCopyButton value={item.copyText} title={item.title} />}
             {item.isPinned && <Pin className="size-4 text-muted-foreground" />}
             {item.isFavorite && <Star className="size-4 fill-note text-note" />}
           </div>
