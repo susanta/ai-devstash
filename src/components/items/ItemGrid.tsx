@@ -1,3 +1,4 @@
+import { ImageCard, ImageCardSkeleton } from "@/components/items/ImageCard";
 import { ItemCard, ItemCardSkeleton } from "@/components/items/ItemCard";
 import type { DashboardItem } from "@/lib/db/items";
 
@@ -16,18 +17,29 @@ export function ItemGrid({ items, emptyMessage }: ItemGridProps) {
 
   return (
     <div className={GRID_CLASSES}>
-      {items.map((item) => (
-        <ItemCard key={item.id} item={item} />
-      ))}
+      {items.map((item) =>
+        item.typeName === "image" ? (
+          <ImageCard key={item.id} item={item} />
+        ) : (
+          <ItemCard key={item.id} item={item} />
+        )
+      )}
     </div>
   );
 }
 
-export function ItemGridSkeleton({ count }: { count: number }) {
+interface ItemGridSkeletonProps {
+  count: number;
+  /** Image thumbnails instead of regular item cards. */
+  gallery?: boolean;
+}
+
+export function ItemGridSkeleton({ count, gallery = false }: ItemGridSkeletonProps) {
+  const CardSkeleton = gallery ? ImageCardSkeleton : ItemCardSkeleton;
   return (
     <div className={GRID_CLASSES}>
       {Array.from({ length: count }, (_, i) => (
-        <ItemCardSkeleton key={i} />
+        <CardSkeleton key={i} />
       ))}
     </div>
   );

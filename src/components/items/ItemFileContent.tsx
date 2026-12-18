@@ -4,14 +4,10 @@ import { Download, File as FileIcon, ImageOff } from "lucide-react";
 import { useState } from "react";
 
 import { buttonVariants } from "@/components/ui/button";
+import { getItemDownloadUrl } from "@/lib/item-files";
 import { formatFileSize } from "@/lib/uploads";
 import { cn } from "@/lib/utils";
 import type { ItemDetail } from "@/types/item";
-
-function getDownloadUrl(itemId: string, inline = false): string {
-  const url = `/api/items/${encodeURIComponent(itemId)}/download`;
-  return inline ? `${url}?inline=1` : url;
-}
 
 function ImagePreview({ item }: { item: ItemDetail }) {
   const [failed, setFailed] = useState(false);
@@ -27,7 +23,7 @@ function ImagePreview({ item }: { item: ItemDetail }) {
     // Served by our download proxy (auth + sandbox headers); next/image would need it as a remote pattern.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={getDownloadUrl(item.id, true)}
+      src={getItemDownloadUrl(item.id, true)}
       alt={item.title}
       onError={() => setFailed(true)}
       className="max-h-80 w-full rounded-lg border bg-muted/30 object-contain"
@@ -49,7 +45,7 @@ export function ItemFileContent({ item }: { item: ItemDetail }) {
           )}
         </div>
         <a
-          href={getDownloadUrl(item.id)}
+          href={getItemDownloadUrl(item.id)}
           download={item.fileName ?? true}
           className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0")}
         >
