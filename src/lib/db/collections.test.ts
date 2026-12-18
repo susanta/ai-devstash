@@ -2,14 +2,19 @@ import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   prisma: {
-    collection: { findMany: vi.fn() },
+    collection: { findMany: vi.fn(), create: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }));
 
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
-import { getCollectionTypeNames, getRecentCollections, getSidebarCollections } from "@/lib/db/collections";
+import {
+  createCollection,
+  getCollectionTypeNames,
+  getRecentCollections,
+  getSidebarCollections,
+} from "@/lib/db/collections";
 
 function collectionRow(id: string, itemCount: number, isFavorite = false) {
   return { id, name: `Collection ${id}`, description: null, isFavorite, _count: { items: itemCount } };
@@ -95,5 +100,40 @@ describe("getSidebarCollections", () => {
       ["rec-1", 1, null],
       ["rec-2", 3, "link"],
     ]);
+  });
+});
+
+describe("createCollection", () => {
+  it("creates the collection for the user and returns an empty summary", async () => {
+    mocks.prisma.collection.create.mockResolvedValue({
+      id: "col-new",
+      name: "React Patterns",
+      description: null,
+      isFavorite: false,
+    });
+
+    const collection = await createCollection("user-1", { name: "React Patterns", description: null });
+
+    expect(mocks.prisma.collection.create).toHaveBeenCalledWith({
+      data: { name: "React Patterns", description: null, userId: "user-1" },
+      select: { id: true, name: true, description: true, isFavorite: true },
+    });
+    expect(collection).toEqual({
+      id: "col-new",
+      name: "React Patterns",
+      description: null,
+      isFavorite: false,
+      itemCount: 0,
+      typeNames: [],
+      dominantType: null,
+    });
+  });
+
+  it("lets database errors reach the caller", async () => {
+    mocks.prisma.collection.create.mockRejectedValue(new Error("connection lost"));
+
+    await expect(createCollection("user-1", { name: "Notes", description: null })).rejects.toThrow(
+      "connection lost",
+    );
   });
 });

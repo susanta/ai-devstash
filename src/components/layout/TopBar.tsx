@@ -1,6 +1,6 @@
-import { FolderPlus, Layers, Search } from "lucide-react";
+import { Layers, Search } from "lucide-react";
+import { NewCollectionDialog } from "@/components/collections/NewCollectionDialog";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Kbd } from "@/components/ui/kbd";
 import { SidebarToggle } from "@/components/layout/SidebarToggle";
@@ -29,10 +29,7 @@ export function TopBar() {
       </div>
 
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="lg" className="hidden md:inline-flex">
-          <FolderPlus />
-          New collection
-        </Button>
+        <NewCollectionDialog />
         <NewItemDialog />
       </div>
     </header>
