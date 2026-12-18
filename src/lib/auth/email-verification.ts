@@ -1,7 +1,6 @@
-import { randomBytes } from "node:crypto";
-
 import { getAppUrl } from "@/lib/app-url";
 import { PASSWORD_RESET_IDENTIFIER_PREFIX } from "@/lib/auth/constants";
+import { isTokenWithinCooldown, issueEmailToken } from "@/lib/auth/email-tokens";
 import { hashToken } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/email/resend";
 import { verifyEmailTemplate } from "@/lib/email/templates/verify-email";
@@ -32,19 +31,7 @@ export function isEmailVerificationEnabled(): boolean {
  * emails the verification link. Only the token's SHA-256 hash is stored.
  */
 export async function sendVerificationEmail(email: string, name: string | null): Promise<boolean> {
-  const token = randomBytes(32).toString("base64url");
-
-  await prisma.$transaction([
-    prisma.verificationToken.deleteMany({ where: { identifier: email } }),
-    prisma.verificationToken.create({
-      data: {
-        identifier: email,
-        token: hashToken(token),
-        expires: new Date(Date.now() + VERIFICATION_TOKEN_TTL_MS),
-      },
-    }),
-  ]);
-
+  const token = await issueEmailToken(email, VERIFICATION_TOKEN_TTL_MS);
   const verifyUrl = `${getAppUrl()}${VERIFY_EMAIL_API_PATH}?token=${encodeURIComponent(token)}`;
   const message = verifyEmailTemplate({
     name,
@@ -57,15 +44,7 @@ export async function sendVerificationEmail(email: string, name: string | null):
 
 /** True when a token for this email was issued within the resend cooldown. */
 export async function isWithinResendCooldown(email: string): Promise<boolean> {
-  const existing = await prisma.verificationToken.findFirst({
-    where: { identifier: email },
-    select: { expires: true },
-    orderBy: { expires: "desc" },
-  });
-  if (!existing) return false;
-
-  const issuedAt = existing.expires.getTime() - VERIFICATION_TOKEN_TTL_MS;
-  return Date.now() - issuedAt < VERIFICATION_RESEND_COOLDOWN_MS;
+  return isTokenWithinCooldown(email, VERIFICATION_TOKEN_TTL_MS, VERIFICATION_RESEND_COOLDOWN_MS);
 }
 
 /** Consumes a verification token and marks the user's email as verified. */

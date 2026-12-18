@@ -24,7 +24,8 @@ function getEncryptionKey(): Buffer {
   return cachedKey;
 }
 
-export function generateRefreshToken(): string {
+/** A random single-use token (32 bytes, base64url) for refresh, verification and reset links. */
+export function generateToken(): string {
   return randomBytes(32).toString("base64url");
 }
 
