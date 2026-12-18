@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import type { RefreshToken } from "@/generated/prisma/client";
+import type { Prisma, RefreshToken } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
   REFRESH_FAMILY_MAX_AGE_MS,
@@ -11,7 +11,7 @@ import {
 import {
   decryptSuccessor,
   encryptSuccessor,
-  generateRefreshToken,
+  generateToken,
   hashToken,
 } from "@/lib/auth/tokens";
 
@@ -49,7 +49,7 @@ export async function issueRefreshToken(userId: string): Promise<string> {
   const now = new Date();
   await deleteStaleTokens(userId, now);
 
-  const token = generateRefreshToken();
+  const token = generateToken();
   const familyExpiresAt = new Date(now.getTime() + REFRESH_FAMILY_MAX_AGE_MS);
 
   await prisma.refreshToken.create({
@@ -72,8 +72,15 @@ export async function revokeTokenFamily(familyId: string): Promise<void> {
   });
 }
 
-export async function revokeAllUserTokens(userId: string): Promise<void> {
-  await prisma.refreshToken.updateMany({
+/** The Prisma client, or an interactive transaction's client to revoke inside that transaction. */
+type RefreshTokenDb = Pick<Prisma.TransactionClient, "refreshToken">;
+
+/**
+ * Revokes every active refresh token of the user, so all of their sessions end at the next
+ * refresh (password change or reset). Pass a transaction client to revoke inside it.
+ */
+export async function revokeAllUserTokens(userId: string, db: RefreshTokenDb = prisma): Promise<void> {
+  await db.refreshToken.updateMany({
     where: { userId, revokedAt: null },
     data: { revokedAt: new Date() },
   });
@@ -114,7 +121,7 @@ export async function rotateRefreshToken(token: string): Promise<RotationResult>
   if (row.replacedAt) return resolveReplacedToken(row, now);
   if (row.expiresAt <= now) return { success: false, reason: "expired" };
 
-  const successor = generateRefreshToken();
+  const successor = generateToken();
 
   const won = await prisma.$transaction(async (tx) => {
     const { count } = await tx.refreshToken.updateMany({

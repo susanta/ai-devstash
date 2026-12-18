@@ -5,6 +5,7 @@ import { z } from "zod";
 import { signOut } from "@/auth";
 import { PASSWORD_RESET_IDENTIFIER_PREFIX } from "@/lib/auth/constants";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
+import { revokeAllUserTokens } from "@/lib/auth/refresh-tokens";
 import { PASSWORD_RESET_SUCCESS_PARAM, SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getSessionUserId } from "@/lib/auth/session";
 import { DEMO_USER_EMAIL } from "@/lib/db/users";
@@ -61,14 +62,10 @@ export async function changePassword(
     }
 
     const passwordHash = await hashPassword(parsed.data.password);
-    const now = new Date();
-    await prisma.$transaction([
-      prisma.user.update({ where: { id: userId }, data: { password: passwordHash } }),
-      prisma.refreshToken.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: now },
-      }),
-    ]);
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { password: passwordHash } });
+      await revokeAllUserTokens(userId, tx);
+    });
   } catch (error) {
     console.error("Change password failed", error);
     return { success: false, error: CHANGE_PASSWORD_ERROR };

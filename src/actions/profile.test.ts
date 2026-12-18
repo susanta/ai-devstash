@@ -45,7 +45,10 @@ function signInAs(userId: string | null) {
 
 beforeEach(() => {
   signInAs("user-1");
-  mocks.prisma.$transaction.mockResolvedValue([]);
+  // Interactive transactions run their callback against the same mocked client.
+  mocks.prisma.$transaction.mockImplementation(async (arg: unknown) =>
+    typeof arg === "function" ? arg(mocks.prisma) : [],
+  );
 });
 
 describe("changePassword", () => {

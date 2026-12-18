@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto";
-
 import { getAppUrl } from "@/lib/app-url";
 import { PASSWORD_RESET_IDENTIFIER_PREFIX } from "@/lib/auth/constants";
+import { isTokenWithinCooldown, issueEmailToken } from "@/lib/auth/email-tokens";
 import { hashPassword } from "@/lib/auth/password";
+import { revokeAllUserTokens } from "@/lib/auth/refresh-tokens";
 import { RESET_PASSWORD_PATH } from "@/lib/auth/routes";
 import { hashToken } from "@/lib/auth/tokens";
 import { sendEmail } from "@/lib/email/resend";
@@ -32,20 +32,7 @@ function isResetIdentifier(identifier: string): boolean {
  * and emails the reset link. Only the token's SHA-256 hash is stored.
  */
 export async function sendPasswordResetEmail(email: string, name: string | null): Promise<boolean> {
-  const token = randomBytes(32).toString("base64url");
-  const identifier = toIdentifier(email);
-
-  await prisma.$transaction([
-    prisma.verificationToken.deleteMany({ where: { identifier } }),
-    prisma.verificationToken.create({
-      data: {
-        identifier,
-        token: hashToken(token),
-        expires: new Date(Date.now() + PASSWORD_RESET_TOKEN_TTL_MS),
-      },
-    }),
-  ]);
-
+  const token = await issueEmailToken(toIdentifier(email), PASSWORD_RESET_TOKEN_TTL_MS);
   const resetUrl = `${getAppUrl()}${RESET_PASSWORD_PATH}?token=${encodeURIComponent(token)}`;
   const message = resetPasswordTemplate({
     name,
@@ -58,15 +45,7 @@ export async function sendPasswordResetEmail(email: string, name: string | null)
 
 /** True when a reset token for this email was issued within the cooldown. */
 export async function isWithinPasswordResetCooldown(email: string): Promise<boolean> {
-  const existing = await prisma.verificationToken.findFirst({
-    where: { identifier: toIdentifier(email) },
-    select: { expires: true },
-    orderBy: { expires: "desc" },
-  });
-  if (!existing) return false;
-
-  const issuedAt = existing.expires.getTime() - PASSWORD_RESET_TOKEN_TTL_MS;
-  return Date.now() - issuedAt < PASSWORD_RESET_COOLDOWN_MS;
+  return isTokenWithinCooldown(toIdentifier(email), PASSWORD_RESET_TOKEN_TTL_MS, PASSWORD_RESET_COOLDOWN_MS);
 }
 
 /** Finds a password reset token by its plaintext value; email verification tokens never match. */
@@ -119,15 +98,11 @@ export async function resetPasswordWithToken(
     });
     if (!user) return "invalid";
 
-    const now = new Date();
     await tx.user.update({
       where: { id: user.id },
-      data: { password: passwordHash, emailVerified: user.emailVerified ?? now },
+      data: { password: passwordHash, emailVerified: user.emailVerified ?? new Date() },
     });
-    await tx.refreshToken.updateMany({
-      where: { userId: user.id, revokedAt: null },
-      data: { revokedAt: now },
-    });
+    await revokeAllUserTokens(user.id, tx);
     return "success";
   });
 }

@@ -2,13 +2,27 @@
 
 ## Status
 
-Not Started
+In Progress — Refactor: Split Large Components (branch `refactor/split-large-components`)
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+No behaviour changes; tests, lint and build keep passing.
+
+1. `FileUpload` (169-line component) → `useFileUpload` hook, `UploadedFileSummary` and `UploadDropZone` components
+2. `NewItemDialog.tsx` → `useDraftUpload` hook, `ItemTypePicker` and `NewItemForm` in their own files
+3. Shared create/edit form code: `ItemFormValues` type, `useItemFormValues` hook (values + `inputProps`), `ItemContentField` (picks Code or Markdown editor)
+4. `ItemCard` and `PinnedItemCard` share `ItemPreview` and `ItemCardFooter`
+5. Email verification and password reset share `issueEmailToken` / `isTokenWithinCooldown` (`src/lib/auth/email-tokens.ts`) and a general `generateToken()`
+6. One `revokeAllUserTokens(userId, db)` used by change password and password reset
 
 ## Notes
+
+- New files: `src/hooks/use-file-upload.ts`, `use-draft-upload.ts`, `use-item-form-values.ts` (+ `EMPTY_ITEM_FORM_VALUES`); `src/components/items/UploadedFileSummary.tsx`, `UploadDropZone.tsx`, `ItemTypePicker.tsx`, `NewItemForm.tsx`, `ItemContentField.tsx`, `ItemCardParts.tsx` (`ItemCardHeader` with `showPin`, `ItemPreview`, `ItemCardFooter`); `src/lib/auth/email-tokens.ts`
+- `ItemFormValues` / `ItemFormFieldErrors` in `src/types/item.ts`
+- `generateRefreshToken` renamed `generateToken` (also used for email tokens)
+- `changePassword` now uses an interactive transaction so it can call `revokeAllUserTokens(userId, tx)`; password reset calls it with its `tx`
+- Longest functions now: `NewItemForm` 115 lines (mostly the field list JSX), `ItemEditForm` 95, `FileUpload` 70 (was 169)
+- New tests: `email-tokens.test.ts`, `refresh-tokens.test.ts` (213 total)
 
 <!-- Additional context, constraints, or details from spec -->
 

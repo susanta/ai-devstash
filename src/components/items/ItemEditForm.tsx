@@ -1,21 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId } from "react";
 import { toast } from "sonner";
 
 import { updateItemFromForm, type UpdateItemFieldErrors, type UpdateItemResult } from "@/actions/items";
-import { CodeEditor } from "@/components/items/CodeEditor";
+import { ItemContentField } from "@/components/items/ItemContentField";
 import { ItemCollectionsSection, ItemDetailsList } from "@/components/items/ItemDrawerBody";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
-import { MarkdownEditor } from "@/components/items/MarkdownEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { useItemFormValues } from "@/hooks/use-item-form-values";
 import { getItemTypeFields } from "@/lib/constants/item-types";
-import type { ItemDetail } from "@/types/item";
+import type { ItemDetail, ItemFormValues } from "@/types/item";
 
 /** Result of the last save, or null before the first one. */
 type FormState = UpdateItemResult | null;
@@ -26,16 +26,7 @@ interface ItemEditFormProps {
   onSaved: (item: ItemDetail) => void;
 }
 
-interface FormValues {
-  title: string;
-  description: string;
-  content: string;
-  language: string;
-  url: string;
-  tags: string;
-}
-
-function toFormValues(item: ItemDetail): FormValues {
+function toFormValues(item: ItemDetail): ItemFormValues {
   return {
     title: item.title,
     description: item.description ?? "",
@@ -50,10 +41,7 @@ function toFormValues(item: ItemDetail): FormValues {
 export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
   const router = useRouter();
   const formId = useId();
-  const [values, setValues] = useState(() => toFormValues(item));
   const fields = getItemTypeFields(item.typeName);
-  // Types with a language field (snippet, command) are code and get the Monaco editor.
-  const isCodeType = fields.language;
 
   // The form posts FormData to the `updateItemFromForm` server action; the wrapper
   // only reacts to its result (toast, back to view mode, refresh the card lists).
@@ -72,20 +60,11 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
     null,
   );
   const fieldErrors: UpdateItemFieldErrors = (state && !state.success && state.fieldErrors) || {};
-
-  function inputProps(name: keyof FormValues) {
-    const hasError = Boolean(fieldErrors[name]?.length);
-    return {
-      id: `${formId}-${name}`,
-      name,
-      value: values[name],
-      onChange: (event: { target: { value: string } }) =>
-        setValues((current) => ({ ...current, [name]: event.target.value })),
-      readOnly: isSaving,
-      "aria-invalid": hasError || undefined,
-      "aria-describedby": hasError ? `${formId}-${name}-error` : undefined,
-    };
-  }
+  const { values, setValue, inputProps } = useItemFormValues(() => toFormValues(item), {
+    formId,
+    fieldErrors,
+    readOnly: isSaving,
+  });
 
   return (
     <>
@@ -116,32 +95,16 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
           <Textarea {...inputProps("description")} rows={2} />
         </Field>
 
-        {fields.content && (
-          <Field id={`${formId}-content`} label="Content" errors={fieldErrors.content}>
-            {isCodeType ? (
-              <CodeEditor
-                name="content"
-                value={values.content}
-                language={values.language}
-                onChange={(content) => setValues((current) => ({ ...current, content }))}
-                readOnly={isSaving}
-                ariaLabel="Content"
-                invalid={Boolean(fieldErrors.content?.length)}
-              />
-            ) : (
-              <MarkdownEditor
-                id={`${formId}-content`}
-                name="content"
-                value={values.content}
-                onChange={(content) => setValues((current) => ({ ...current, content }))}
-                readOnly={isSaving}
-                ariaLabel="Content"
-                ariaDescribedBy={fieldErrors.content?.length ? `${formId}-content-error` : undefined}
-                invalid={Boolean(fieldErrors.content?.length)}
-              />
-            )}
-          </Field>
-        )}
+        <ItemContentField
+          formId={formId}
+          typeName={item.typeName}
+          name="content"
+          value={values.content}
+          language={values.language}
+          onChange={(content) => setValue("content", content)}
+          readOnly={isSaving}
+          errors={fieldErrors.content}
+        />
 
         {fields.language && (
           <Field id={`${formId}-language`} label="Language" errors={fieldErrors.language}>
