@@ -11,7 +11,6 @@ import type { DashboardStats } from "@/lib/dashboard";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
 import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
 import { getCurrentUser } from "@/lib/db/users";
-import { currentUser } from "@/lib/mock-data";
 
 const RECENT_COLLECTIONS_LIMIT = 6;
 const RECENT_ITEMS_LIMIT = 10;
@@ -32,6 +31,16 @@ async function getStats(): Promise<DashboardStats> {
     getCollectionStats(user.id),
   ]);
   return { ...itemStats, ...collectionStats };
+}
+
+async function WelcomeHeading() {
+  const user = await getCurrentUser();
+  const firstName = user?.name?.trim().split(/\s+/)[0];
+  return (
+    <h1 className="text-2xl font-semibold">
+      {firstName ? `Welcome back, ${firstName}` : "Welcome back"}
+    </h1>
+  );
 }
 
 async function DashboardSummary() {
@@ -67,12 +76,12 @@ async function RecentItemsSection() {
 }
 
 export default function DashboardPage() {
-  const firstName = currentUser.name.split(" ")[0];
-
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-10">
       <header>
-        <h1 className="text-2xl font-semibold">Welcome back, {firstName}</h1>
+        <Suspense fallback={<Skeleton className="h-8 w-56" />}>
+          <WelcomeHeading />
+        </Suspense>
         <Suspense fallback={<Skeleton className="mt-2 h-5 w-72" />}>
           <DashboardSummary />
         </Suspense>

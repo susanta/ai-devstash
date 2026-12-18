@@ -3,24 +3,32 @@
 import { Copy } from "lucide-react";
 import type { KeyboardEvent, MouseEvent } from "react";
 
+import { getItemCopyText } from "@/actions/items";
 import { Button } from "@/components/ui/button";
-import { copyToClipboard } from "@/lib/clipboard";
+import { CopySourceError, copyLoadedTextToClipboard } from "@/lib/clipboard";
 import { cn } from "@/lib/utils";
 
 interface CardCopyButtonProps {
-  value: string;
+  itemId: string;
   title: string;
   className?: string;
+}
+
+/** Fetches the item's full text or URL only when copied, so cards never carry full content. */
+async function loadCopyText(itemId: string): Promise<string> {
+  const result = await getItemCopyText(itemId);
+  if (!result.success) throw new CopySourceError(result.error);
+  return result.data.text;
 }
 
 /**
  * Quick copy icon for item cards. Stops the click and Enter/Space so the card doesn't open the drawer.
  * With a mouse it shows on card hover or focus; on touch screens it's always visible.
  */
-export function CardCopyButton({ value, title, className }: CardCopyButtonProps) {
+export function CardCopyButton({ itemId, title, className }: CardCopyButtonProps) {
   function handleClick(event: MouseEvent) {
     event.stopPropagation();
-    void copyToClipboard(value);
+    void copyLoadedTextToClipboard(() => loadCopyText(itemId));
   }
 
   function handleKeyDown(event: KeyboardEvent) {

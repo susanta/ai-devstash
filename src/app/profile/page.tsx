@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { KeyRound, TriangleAlert } from "lucide-react";
 
-import { auth } from "@/auth";
 import { SectionHeader } from "@/components/dashboard/SectionHeader";
 import { ChangePasswordForm } from "@/components/profile/ChangePasswordForm";
 import { DeleteAccountDialog } from "@/components/profile/DeleteAccountDialog";
@@ -10,11 +9,11 @@ import { ProfileInfo, ProfileInfoSkeleton } from "@/components/profile/ProfileIn
 import { ProfileStats, ProfileStatsSkeleton } from "@/components/profile/ProfileStats";
 import { Card } from "@/components/ui/card";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { getSessionUserId } from "@/lib/auth/session";
 import { getProfileUser } from "@/lib/db/users";
 
 async function ProfileContent() {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) redirect(SIGN_IN_PATH);
 
   const user = await getProfileUser(userId);

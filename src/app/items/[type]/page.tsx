@@ -1,21 +1,20 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 
-import { auth } from "@/auth";
 import { TypeIcon } from "@/components/dashboard/TypeIcon";
 import { FileItemList, FileItemListSkeleton } from "@/components/items/FileItemList";
 import { ItemGrid, ItemGridSkeleton } from "@/components/items/ItemGrid";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { getSessionUserId } from "@/lib/auth/session";
 import { getItemTypeLabel, getItemTypeNameFromSlug, isCreatableItemType } from "@/lib/constants/item-types";
 import { getItemsByType, getItemTypeBySlug } from "@/lib/db/items";
 
 const SKELETON_CARD_COUNT = 6;
 
 async function ItemsContent({ slug }: { slug: string }) {
-  const session = await auth();
-  const userId = session?.user?.id;
+  const userId = await getSessionUserId();
   if (!userId) redirect(SIGN_IN_PATH);
 
   const itemType = await getItemTypeBySlug(userId, slug);
@@ -23,7 +22,7 @@ async function ItemsContent({ slug }: { slug: string }) {
 
   const items = await getItemsByType(userId, itemType.id);
   const label = getItemTypeLabel(itemType.name);
-  // File, image and custom types can't be created from the dialog yet, so they get no add button.
+  // Custom types can't be created from the dialog yet, so they get no add button.
   const creatableType = isCreatableItemType(itemType.name) ? itemType.name : null;
 
   return (

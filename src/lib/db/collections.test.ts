@@ -1,0 +1,99 @@
+import { describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  prisma: {
+    collection: { findMany: vi.fn() },
+    $queryRaw: vi.fn(),
+  },
+}));
+
+vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+
+import { getCollectionTypeNames, getRecentCollections, getSidebarCollections } from "@/lib/db/collections";
+
+function collectionRow(id: string, itemCount: number, isFavorite = false) {
+  return { id, name: `Collection ${id}`, description: null, isFavorite, _count: { items: itemCount } };
+}
+
+describe("getCollectionTypeNames", () => {
+  it("skips the database when there are no collections", async () => {
+    expect(await getCollectionTypeNames([])).toEqual(new Map());
+    expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("groups the database's ranked rows by collection, keeping their order", async () => {
+    mocks.prisma.$queryRaw.mockResolvedValue([
+      { collectionId: "col-1", typeName: "snippet", count: 3 },
+      { collectionId: "col-2", typeName: "link", count: 2 },
+      { collectionId: "col-1", typeName: "note", count: 1 },
+    ]);
+
+    const typeNames = await getCollectionTypeNames(["col-1", "col-2"]);
+
+    expect(mocks.prisma.$queryRaw.mock.calls[0][1]).toEqual(["col-1", "col-2"]);
+    expect(typeNames).toEqual(
+      new Map([
+        ["col-1", ["snippet", "note"]],
+        ["col-2", ["link"]],
+      ]),
+    );
+  });
+});
+
+describe("getRecentCollections", () => {
+  it("counts items without loading them and takes the dominant type from the ranking", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([collectionRow("col-1", 4), collectionRow("col-2", 0)]);
+    mocks.prisma.$queryRaw.mockResolvedValue([
+      { collectionId: "col-1", typeName: "command", count: 3 },
+      { collectionId: "col-1", typeName: "snippet", count: 1 },
+    ]);
+
+    const collections = await getRecentCollections("user-1", 6);
+
+    const { where, select } = mocks.prisma.collection.findMany.mock.calls[0][0];
+    expect(where).toEqual({ userId: "user-1" });
+    expect(select).not.toHaveProperty("items");
+    expect(collections).toEqual([
+      {
+        id: "col-1",
+        name: "Collection col-1",
+        description: null,
+        isFavorite: false,
+        itemCount: 4,
+        typeNames: ["command", "snippet"],
+        dominantType: "command",
+      },
+      {
+        id: "col-2",
+        name: "Collection col-2",
+        description: null,
+        isFavorite: false,
+        itemCount: 0,
+        typeNames: [],
+        dominantType: null,
+      },
+    ]);
+  });
+});
+
+describe("getSidebarCollections", () => {
+  it("looks up the types of favorites and recents in one query and splits them back", async () => {
+    mocks.prisma.collection.findMany
+      .mockResolvedValueOnce([collectionRow("fav-1", 2, true)])
+      .mockResolvedValueOnce([collectionRow("rec-1", 1), collectionRow("rec-2", 3)]);
+    mocks.prisma.$queryRaw.mockResolvedValue([
+      { collectionId: "fav-1", typeName: "prompt", count: 2 },
+      { collectionId: "rec-2", typeName: "link", count: 3 },
+    ]);
+
+    const { favorites, recents } = await getSidebarCollections("user-1", 10, 5);
+
+    expect(mocks.prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(mocks.prisma.$queryRaw.mock.calls[0][1]).toEqual(["fav-1", "rec-1", "rec-2"]);
+    expect(favorites.map((c) => [c.id, c.itemCount, c.dominantType])).toEqual([["fav-1", 2, "prompt"]]);
+    expect(recents.map((c) => [c.id, c.itemCount, c.dominantType])).toEqual([
+      ["rec-1", 1, null],
+      ["rec-2", 3, "link"],
+    ]);
+  });
+});

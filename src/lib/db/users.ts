@@ -1,8 +1,9 @@
 import { connection } from "next/server";
 import { cache } from "react";
+import { getSessionUserId } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 
-// Temporary until NextAuth is set up: the dashboard shows the seeded demo user's data.
+/** The seeded demo account, which can't be deleted. */
 export const DEMO_USER_EMAIL = "demo@devstash.io";
 
 export interface ProfileUser {
@@ -30,11 +31,15 @@ export const getUserIsPro = cache(async (userId: string) => {
   return user?.isPro ?? false;
 });
 
+/** The signed-in user (null when signed out or the session was revoked). */
 export const getCurrentUser = cache(async () => {
   // The current user is per-request data, so never query it during prerender.
   await connection();
+  const userId = await getSessionUserId();
+  if (!userId) return null;
+
   return prisma.user.findUnique({
-    where: { email: DEMO_USER_EMAIL },
+    where: { id: userId },
     select: { id: true, name: true, email: true },
   });
 });

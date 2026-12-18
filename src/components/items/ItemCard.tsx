@@ -30,7 +30,7 @@ export function ItemCard({ item }: ItemCardProps) {
             <p className="truncate text-xs text-muted-foreground">{item.description}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
-            {item.copyText && <CardCopyButton value={item.copyText} title={item.title} />}
+            {item.canCopy && <CardCopyButton itemId={item.id} title={item.title} />}
             {item.isPinned && <Pin className="size-4 text-muted-foreground" />}
             {item.isFavorite && <Star className="size-4 fill-note text-note" />}
           </div>
