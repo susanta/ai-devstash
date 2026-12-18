@@ -1,27 +1,16 @@
-# Current Feature: Collection Create
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- The top bar's "New collection" button (currently display only) opens a shadcn `Dialog` (`NewCollectionDialog` in `src/components/collections/`), matching `NewItemDialog`
-- Fields: Name (required) and Description (optional); inline field errors, inputs read-only and the dialog can't close while saving
-- Zod `createCollectionSchema` in `src/lib/validations/collections.ts` (trimmed name, length limits, blank description → null), run in the dialog before submit and again on the server
-- `createCollection(input)` server action in `src/actions/collections.ts`: `getSessionUserId()` auth check, validation, `{ success, data, error, fieldErrors }`, generic error on failure
-- `createCollection(userId, data)` query in `src/lib/db/collections.ts`, scoped to the signed-in user, returns the new collection's summary
-- Success toast "Collection created", dialog closes and resets, `router.refresh()` so the sidebar (recent collections), dashboard recent collections, stats cards and summary line all show the new collection; failure shows an error toast and keeps the dialog open
-- Unit tests for the action (auth, invalid input, success, error), the schema and the query
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Follow the item create pattern: dialog + client-side Zod check + server action + `lib/db` query; server components keep reading collections through `lib/db` functions
-- Create goes through a server action, like `createItem`, since coding standards use server actions for form submissions; API routes are for other client-side fetches (none needed for create)
-- `Collection` already has `name`, `description`, `isFavorite`, `userId`: no migration
-- Not in scope: adding items to collections, editing, deleting, favoriting, the `/collections` pages, free-tier limits (3 collections)
-- Built: `NewCollectionDialog` + `NewCollectionForm` in `src/components/collections/` (reuse `ItemFormField`), trigger keeps the old button's look (`outline`, `lg`, hidden below `md`); `createCollectionSchema` (name 1–100, description up to 1,000) in `src/lib/validations/collections.ts`; `createCollection` action in `src/actions/collections.ts`; `createCollection(userId, data)` query returns a `CollectionSummary` with `itemCount: 0`
-- Tests: schema, action (signed out, revoked session, invalid input, success, DB error) and query; 230 total
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -63,3 +52,4 @@ In Progress
 - Card Quick Copy — `CardCopyButton` client component in `src/components/items/` (ghost `icon-xs` button, lucide `Copy`, `aria-label` "Copy <title>", reuses `copyToClipboard` and its toast, stops click and keydown propagation so the card's drawer doesn't open); added to `ItemCard` (`/items/[type]`) and the dashboard `PinnedItemCard` next to the pin/favorite marks; with a mouse it shows on card hover or focus-within (`pointer-fine:opacity-0` + `group-hover/card`), always visible on touch screens; `DashboardItem` gains `copyText` (`content ?? url`, null for file and image items, so no button there); not on dashboard recent item rows, image cards or file rows; inline request, no spec; 178 tests. Tests, lint and build pass; not checked in the browser (Completed)
 - Fix: Code Scan High/Medium — revoked sessions treated as signed out everywhere: `getSessionUserId()` in `src/lib/auth/session.ts` returns null when signed out or `session.error` is set, used by all API routes, server actions, `/items/[type]`, `/profile` and `getCurrentUser()` (sidebar user menu hidden on an errored session); `getCurrentUser()` reads the signed-in user instead of the demo user, so sidebar type/collection counts match the main area and the dashboard welcome shows the user's first name ("Welcome back" without a name); list queries stop loading full content (`DashboardItem.copyText` → `canCopy`, 500-char previews via SQL `LEFT()` in `getContentPreviews`, quick copy fetches the full text on click through the `getItemCopyText` action, `copyLoadedTextToClipboard` hands the pending text to `ClipboardItem` to keep the click's user activation); collection summaries use `_count` plus one grouped `$queryRaw` (`getCollectionTypeNames`) shared by favorites and recents; garbled `—`/`·` in the file list fixed; raw queries checked read-only against the dev database (match the old results); 204 tests. `src/lib/mock-data.ts` now unused (not deleted). Tests, lint and build pass; not checked in the browser while signed in (Completed)
 - Refactor: Split Large Components — no behaviour changes: `FileUpload` (169 → 70 lines) split into `useFileUpload` hook (`src/hooks/use-file-upload.ts`: validate, upload with progress, cancel, discard replaced draft, image preview), `UploadedFileSummary` and `UploadDropZone`; `NewItemDialog.tsx` (323 → 50 lines) split into `useDraftUpload` (`src/hooks/use-draft-upload.ts`), `ItemTypePicker` and `NewItemForm`; create and edit forms share `ItemFormValues`/`ItemFormFieldErrors` (`src/types/item.ts`), `useItemFormValues` (values + `inputProps`, `EMPTY_ITEM_FORM_VALUES`) and `ItemContentField` (Code or Markdown editor from `getItemTypeFields`); `ItemCard` and `PinnedItemCard` share `ItemCardHeader` (`showPin`), `ItemPreview` and `ItemCardFooter` (`ItemCardParts.tsx`); email verification and password reset share `issueEmailToken`/`isTokenWithinCooldown` (`src/lib/auth/email-tokens.ts`), `generateRefreshToken` renamed `generateToken`; `revokeAllUserTokens(userId, db = prisma)` takes a transaction client and is used by `changePassword` (now an interactive transaction) and `resetPasswordWithToken`; new tests for email tokens and refresh token revocation (213 total). Tests, lint and build pass; not checked in the browser (Completed)
+- Collection Create — top bar "New collection" button opens a shadcn `Dialog` (`NewCollectionDialog` + `NewCollectionForm` in `src/components/collections/`, reuses `ItemFormField`, trigger keeps the old outline button hidden below `md`) with Name (required) and Description (optional); `createCollectionSchema` in `src/lib/validations/collections.ts` (trimmed name 1–100, description up to 1,000, blank → null) runs in the dialog before submit (inline field errors) and again in the `createCollection(input)` server action in `src/actions/collections.ts` (`getSessionUserId()`, `{ success, data, error, fieldErrors }`, generic error); `createCollection(userId, data)` query in `src/lib/db/collections.ts` returns a `CollectionSummary` (`itemCount: 0`); success toast "Collection created", dialog closes and resets, `router.refresh()` updates the sidebar, dashboard recent collections, stats and summary line; error toast keeps the dialog open; inputs read-only and dialog can't close while saving; create via server action like `createItem` (no API route needed); no migration; tests for schema, action and query (230 total). Not in scope: adding items to collections, edit, delete, favorite, `/collections` pages, free-tier limit. Tests, lint and build pass; not checked in the browser (Completed)
