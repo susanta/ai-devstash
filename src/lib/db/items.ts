@@ -19,8 +19,12 @@ export interface DashboardItem {
   description: string | null;
   /** Text content, URL or file name — whatever best previews the item */
   preview: string | null;
+  /** Original name and size in bytes of an uploaded file (file and image items) */
+  fileName: string | null;
+  fileSize: number | null;
   isFavorite: boolean;
   isPinned: boolean;
+  createdAt: Date;
   updatedAt: Date;
   typeName: string;
   tags: string[];
@@ -33,8 +37,10 @@ const dashboardItemSelect = {
   content: true,
   url: true,
   fileName: true,
+  fileSize: true,
   isFavorite: true,
   isPinned: true,
+  createdAt: true,
   updatedAt: true,
   itemType: { select: { name: true } },
   tags: { select: { name: true }, orderBy: { name: "asc" } },
@@ -48,10 +54,10 @@ const newestFirst: Prisma.ItemOrderByWithRelationInput[] = [
 
 type DashboardItemRow = Prisma.ItemGetPayload<{ select: typeof dashboardItemSelect }>;
 
-function toDashboardItem({ content, url, fileName, itemType, tags, ...item }: DashboardItemRow): DashboardItem {
+function toDashboardItem({ content, url, itemType, tags, ...item }: DashboardItemRow): DashboardItem {
   return {
     ...item,
-    preview: content ?? url ?? fileName,
+    preview: content ?? url ?? item.fileName,
     typeName: itemType.name,
     tags: tags.map((tag) => tag.name),
   };
