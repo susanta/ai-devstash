@@ -2,27 +2,13 @@
 
 ## Status
 
-In Progress — Refactor: Split Large Components (branch `refactor/split-large-components`)
+Not Started
 
 ## Goals
 
-No behaviour changes; tests, lint and build keep passing.
-
-1. `FileUpload` (169-line component) → `useFileUpload` hook, `UploadedFileSummary` and `UploadDropZone` components
-2. `NewItemDialog.tsx` → `useDraftUpload` hook, `ItemTypePicker` and `NewItemForm` in their own files
-3. Shared create/edit form code: `ItemFormValues` type, `useItemFormValues` hook (values + `inputProps`), `ItemContentField` (picks Code or Markdown editor)
-4. `ItemCard` and `PinnedItemCard` share `ItemPreview` and `ItemCardFooter`
-5. Email verification and password reset share `issueEmailToken` / `isTokenWithinCooldown` (`src/lib/auth/email-tokens.ts`) and a general `generateToken()`
-6. One `revokeAllUserTokens(userId, db)` used by change password and password reset
+<!-- Bullet points of what success looks like -->
 
 ## Notes
-
-- New files: `src/hooks/use-file-upload.ts`, `use-draft-upload.ts`, `use-item-form-values.ts` (+ `EMPTY_ITEM_FORM_VALUES`); `src/components/items/UploadedFileSummary.tsx`, `UploadDropZone.tsx`, `ItemTypePicker.tsx`, `NewItemForm.tsx`, `ItemContentField.tsx`, `ItemCardParts.tsx` (`ItemCardHeader` with `showPin`, `ItemPreview`, `ItemCardFooter`); `src/lib/auth/email-tokens.ts`
-- `ItemFormValues` / `ItemFormFieldErrors` in `src/types/item.ts`
-- `generateRefreshToken` renamed `generateToken` (also used for email tokens)
-- `changePassword` now uses an interactive transaction so it can call `revokeAllUserTokens(userId, tx)`; password reset calls it with its `tx`
-- Longest functions now: `NewItemForm` 115 lines (mostly the field list JSX), `ItemEditForm` 95, `FileUpload` 70 (was 169)
-- New tests: `email-tokens.test.ts`, `refresh-tokens.test.ts` (213 total)
 
 <!-- Additional context, constraints, or details from spec -->
 
@@ -65,3 +51,4 @@ No behaviour changes; tests, lint and build keep passing.
 - File List View — `/items/files` renders `FileItemList` (`src/components/items/`, named to avoid the DOM `FileList` global) instead of the grid: one bordered list with a Name / Size / Uploaded header from `sm`; each row shows an icon by extension (`getFileIconKind` in `src/lib/item-files.ts`: pdf/txt/md → text, json → braces, xml/yaml/yml → code, toml/ini → config, csv → spreadsheet, else generic file; mapped to lucide icons in the component), title with pin/favorite marks, file name, size (`formatFileSize`), upload date (`createdAt`) and a ghost icon `FileDownloadButton` (client, `download` attribute, `aria-label`, stops click and keydown propagation so the row's drawer doesn't open); rows highlight on hover and open the drawer via `ItemDrawerTrigger` (inset focus ring); on mobile size and date stack under the name; list-shaped `FileItemListSkeleton` chosen from the slug like the image gallery skeleton; `DashboardItem` gains `fileName`, `fileSize` and `createdAt`; empty state moved to the page; spec in `context/features/file-display-spec.md`; 178 tests. Known gap: the download link is nested inside the row's `role="button"` (same pattern as the cards). Tests, lint and build pass; not checked in the browser (Completed)
 - Card Quick Copy — `CardCopyButton` client component in `src/components/items/` (ghost `icon-xs` button, lucide `Copy`, `aria-label` "Copy <title>", reuses `copyToClipboard` and its toast, stops click and keydown propagation so the card's drawer doesn't open); added to `ItemCard` (`/items/[type]`) and the dashboard `PinnedItemCard` next to the pin/favorite marks; with a mouse it shows on card hover or focus-within (`pointer-fine:opacity-0` + `group-hover/card`), always visible on touch screens; `DashboardItem` gains `copyText` (`content ?? url`, null for file and image items, so no button there); not on dashboard recent item rows, image cards or file rows; inline request, no spec; 178 tests. Tests, lint and build pass; not checked in the browser (Completed)
 - Fix: Code Scan High/Medium — revoked sessions treated as signed out everywhere: `getSessionUserId()` in `src/lib/auth/session.ts` returns null when signed out or `session.error` is set, used by all API routes, server actions, `/items/[type]`, `/profile` and `getCurrentUser()` (sidebar user menu hidden on an errored session); `getCurrentUser()` reads the signed-in user instead of the demo user, so sidebar type/collection counts match the main area and the dashboard welcome shows the user's first name ("Welcome back" without a name); list queries stop loading full content (`DashboardItem.copyText` → `canCopy`, 500-char previews via SQL `LEFT()` in `getContentPreviews`, quick copy fetches the full text on click through the `getItemCopyText` action, `copyLoadedTextToClipboard` hands the pending text to `ClipboardItem` to keep the click's user activation); collection summaries use `_count` plus one grouped `$queryRaw` (`getCollectionTypeNames`) shared by favorites and recents; garbled `—`/`·` in the file list fixed; raw queries checked read-only against the dev database (match the old results); 204 tests. `src/lib/mock-data.ts` now unused (not deleted). Tests, lint and build pass; not checked in the browser while signed in (Completed)
+- Refactor: Split Large Components — no behaviour changes: `FileUpload` (169 → 70 lines) split into `useFileUpload` hook (`src/hooks/use-file-upload.ts`: validate, upload with progress, cancel, discard replaced draft, image preview), `UploadedFileSummary` and `UploadDropZone`; `NewItemDialog.tsx` (323 → 50 lines) split into `useDraftUpload` (`src/hooks/use-draft-upload.ts`), `ItemTypePicker` and `NewItemForm`; create and edit forms share `ItemFormValues`/`ItemFormFieldErrors` (`src/types/item.ts`), `useItemFormValues` (values + `inputProps`, `EMPTY_ITEM_FORM_VALUES`) and `ItemContentField` (Code or Markdown editor from `getItemTypeFields`); `ItemCard` and `PinnedItemCard` share `ItemCardHeader` (`showPin`), `ItemPreview` and `ItemCardFooter` (`ItemCardParts.tsx`); email verification and password reset share `issueEmailToken`/`isTokenWithinCooldown` (`src/lib/auth/email-tokens.ts`), `generateRefreshToken` renamed `generateToken`; `revokeAllUserTokens(userId, db = prisma)` takes a transaction client and is used by `changePassword` (now an interactive transaction) and `resetPasswordWithToken`; new tests for email tokens and refresh token revocation (213 total). Tests, lint and build pass; not checked in the browser (Completed)
