@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 
 import { auth } from "@/auth";
 import { TypeIcon } from "@/components/dashboard/TypeIcon";
+import { FileItemList, FileItemListSkeleton } from "@/components/items/FileItemList";
 import { ItemGrid, ItemGridSkeleton } from "@/components/items/ItemGrid";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,12 +40,23 @@ async function ItemsContent({ slug }: { slug: string }) {
           <NewItemDialog defaultType={creatableType} triggerLabel={`Add ${creatableType}`} />
         )}
       </header>
-      <ItemGrid items={items} emptyMessage={`No ${label.toLowerCase()} yet.`} />
+      {items.length === 0 ? (
+        <p className="text-muted-foreground">No {label.toLowerCase()} yet.</p>
+      ) : itemType.name === "file" ? (
+        <FileItemList items={items} />
+      ) : (
+        <ItemGrid items={items} emptyMessage={`No ${label.toLowerCase()} yet.`} />
+      )}
     </>
   );
 }
 
-function ItemsContentSkeleton({ gallery }: { gallery: boolean }) {
+function ItemsListSkeleton({ typeName }: { typeName: string | null }) {
+  if (typeName === "file") return <FileItemListSkeleton count={SKELETON_CARD_COUNT} />;
+  return <ItemGridSkeleton count={SKELETON_CARD_COUNT} gallery={typeName === "image"} />;
+}
+
+function ItemsContentSkeleton({ typeName }: { typeName: string | null }) {
   return (
     <>
       <header className="flex items-center gap-3">
@@ -54,18 +66,17 @@ function ItemsContentSkeleton({ gallery }: { gallery: boolean }) {
           <Skeleton className="h-4 w-16" />
         </div>
       </header>
-      <ItemGridSkeleton count={SKELETON_CARD_COUNT} gallery={gallery} />
+      <ItemsListSkeleton typeName={typeName} />
     </>
   );
 }
 
-// Reads the slug inside Suspense (Cache Components) so the inner fallback can match the type's cards.
+// Reads the slug inside Suspense (Cache Components) so the inner fallback can match the type's layout.
 async function ItemsSection({ params }: { params: PageProps<"/items/[type]">["params"] }) {
   const { type: slug } = await params;
-  const gallery = getItemTypeNameFromSlug(slug) === "image";
 
   return (
-    <Suspense fallback={<ItemsContentSkeleton gallery={gallery} />}>
+    <Suspense fallback={<ItemsContentSkeleton typeName={getItemTypeNameFromSlug(slug)} />}>
       <ItemsContent slug={slug} />
     </Suspense>
   );
@@ -74,7 +85,7 @@ async function ItemsSection({ params }: { params: PageProps<"/items/[type]">["pa
 export default function ItemsPage({ params }: PageProps<"/items/[type]">) {
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-8">
-      <Suspense fallback={<ItemsContentSkeleton gallery={false} />}>
+      <Suspense fallback={<ItemsContentSkeleton typeName={null} />}>
         <ItemsSection params={params} />
       </Suspense>
     </div>
