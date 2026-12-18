@@ -2,25 +2,13 @@
 
 ## Status
 
-In Progress — Fix: Code Scan High/Medium (branch `fix/code-scan-high-medium`)
+Not Started
 
 ## Goals
 
-- High: a session whose refresh token was revoked or expired (`session.error`) must count as signed out in API routes, server actions and pages, not only in the proxy
-- Medium #3: list queries (`getItemsByType`, `getPinnedItems`, `getRecentItems`) stop loading full item content; quick copy fetches the full text on click
-- Medium #4: collection summaries count items and rank types in the database instead of loading every item row
-- Medium #6: garbled `—` and `·` in the file list
-- Sidebar and dashboard read the signed-in user (not the demo user), so sidebar counts match the main area
-- Dashboard welcome message shows the signed-in user's first name
+<!-- Bullet points of what success looks like -->
 
 ## Notes
-
-- `getSessionUserId()` in `src/lib/auth/session.ts` returns null when signed out or `session.error` is set; used by every API route, server action, `/items/[type]`, `/profile` and `getCurrentUser()`; sidebar user menu hidden on an errored session
-- `getCurrentUser()` now looks up the session user by id; dashboard and sidebar follow it
-- `DashboardItem.copyText` → `canCopy`; previews are the first 500 chars (`PREVIEW_MAX_CHARS`) via `LEFT()` in `getContentPreviews`; `getItemCopyText` action + query; `copyLoadedTextToClipboard` passes the pending text to `ClipboardItem` to keep the click's user activation (Safari)
-- Collections: `_count` for `itemCount`, one grouped `$queryRaw` (`getCollectionTypeNames`) for type ranking, shared by favorites and recents
-- Raw queries checked read-only against the dev database: previews and type rankings match the old JS results
-- `src/lib/mock-data.ts` is now unused (not deleted, pending approval)
 
 <!-- Additional context, constraints, or details from spec -->
 
@@ -62,3 +50,4 @@ In Progress — Fix: Code Scan High/Medium (branch `fix/code-scan-high-medium`)
 - Image Gallery View — image items on `/items/[type]` render as `ImageCard` (`src/components/items/`) instead of `ItemCard`: client `ImageThumbnail` with a 16:9 (`aspect-video`) `object-cover` thumbnail from `GET /api/items/[id]/download?inline=1`, lazy loaded, "Preview unavailable" on error, 5% zoom over 300ms on card hover (`group-hover/card:scale-105`); title, description, pin/favorite icons, tags and date below; still opens the drawer; same grid as other types (1 col, 2 from `md`, 3 from `xl`); `ItemGridSkeleton` takes `gallery` for thumbnail-shaped skeletons, picked by the page from the slug inside a nested Suspense (Cache Components require `params` inside `<Suspense>`); `getItemDownloadUrl` moved from `ItemFileContent` to `src/lib/item-files.ts` and shared; spec in `context/features/image-display-spec.md`; 166 tests. Tests, lint and build pass; not checked in the browser (Completed)
 - File List View — `/items/files` renders `FileItemList` (`src/components/items/`, named to avoid the DOM `FileList` global) instead of the grid: one bordered list with a Name / Size / Uploaded header from `sm`; each row shows an icon by extension (`getFileIconKind` in `src/lib/item-files.ts`: pdf/txt/md → text, json → braces, xml/yaml/yml → code, toml/ini → config, csv → spreadsheet, else generic file; mapped to lucide icons in the component), title with pin/favorite marks, file name, size (`formatFileSize`), upload date (`createdAt`) and a ghost icon `FileDownloadButton` (client, `download` attribute, `aria-label`, stops click and keydown propagation so the row's drawer doesn't open); rows highlight on hover and open the drawer via `ItemDrawerTrigger` (inset focus ring); on mobile size and date stack under the name; list-shaped `FileItemListSkeleton` chosen from the slug like the image gallery skeleton; `DashboardItem` gains `fileName`, `fileSize` and `createdAt`; empty state moved to the page; spec in `context/features/file-display-spec.md`; 178 tests. Known gap: the download link is nested inside the row's `role="button"` (same pattern as the cards). Tests, lint and build pass; not checked in the browser (Completed)
 - Card Quick Copy — `CardCopyButton` client component in `src/components/items/` (ghost `icon-xs` button, lucide `Copy`, `aria-label` "Copy <title>", reuses `copyToClipboard` and its toast, stops click and keydown propagation so the card's drawer doesn't open); added to `ItemCard` (`/items/[type]`) and the dashboard `PinnedItemCard` next to the pin/favorite marks; with a mouse it shows on card hover or focus-within (`pointer-fine:opacity-0` + `group-hover/card`), always visible on touch screens; `DashboardItem` gains `copyText` (`content ?? url`, null for file and image items, so no button there); not on dashboard recent item rows, image cards or file rows; inline request, no spec; 178 tests. Tests, lint and build pass; not checked in the browser (Completed)
+- Fix: Code Scan High/Medium — revoked sessions treated as signed out everywhere: `getSessionUserId()` in `src/lib/auth/session.ts` returns null when signed out or `session.error` is set, used by all API routes, server actions, `/items/[type]`, `/profile` and `getCurrentUser()` (sidebar user menu hidden on an errored session); `getCurrentUser()` reads the signed-in user instead of the demo user, so sidebar type/collection counts match the main area and the dashboard welcome shows the user's first name ("Welcome back" without a name); list queries stop loading full content (`DashboardItem.copyText` → `canCopy`, 500-char previews via SQL `LEFT()` in `getContentPreviews`, quick copy fetches the full text on click through the `getItemCopyText` action, `copyLoadedTextToClipboard` hands the pending text to `ClipboardItem` to keep the click's user activation); collection summaries use `_count` plus one grouped `$queryRaw` (`getCollectionTypeNames`) shared by favorites and recents; garbled `—`/`·` in the file list fixed; raw queries checked read-only against the dev database (match the old results); 204 tests. `src/lib/mock-data.ts` now unused (not deleted). Tests, lint and build pass; not checked in the browser while signed in (Completed)
