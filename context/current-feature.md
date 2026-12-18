@@ -1,16 +1,27 @@
-# Current Feature
+# Current Feature: Collection Create
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- The top bar's "New collection" button (currently display only) opens a shadcn `Dialog` (`NewCollectionDialog` in `src/components/collections/`), matching `NewItemDialog`
+- Fields: Name (required) and Description (optional); inline field errors, inputs read-only and the dialog can't close while saving
+- Zod `createCollectionSchema` in `src/lib/validations/collections.ts` (trimmed name, length limits, blank description → null), run in the dialog before submit and again on the server
+- `createCollection(input)` server action in `src/actions/collections.ts`: `getSessionUserId()` auth check, validation, `{ success, data, error, fieldErrors }`, generic error on failure
+- `createCollection(userId, data)` query in `src/lib/db/collections.ts`, scoped to the signed-in user, returns the new collection's summary
+- Success toast "Collection created", dialog closes and resets, `router.refresh()` so the sidebar (recent collections), dashboard recent collections, stats cards and summary line all show the new collection; failure shows an error toast and keeps the dialog open
+- Unit tests for the action (auth, invalid input, success, error), the schema and the query
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Follow the item create pattern: dialog + client-side Zod check + server action + `lib/db` query; server components keep reading collections through `lib/db` functions
+- Create goes through a server action, like `createItem`, since coding standards use server actions for form submissions; API routes are for other client-side fetches (none needed for create)
+- `Collection` already has `name`, `description`, `isFavorite`, `userId`: no migration
+- Not in scope: adding items to collections, editing, deleting, favoriting, the `/collections` pages, free-tier limits (3 collections)
+- Built: `NewCollectionDialog` + `NewCollectionForm` in `src/components/collections/` (reuse `ItemFormField`), trigger keeps the old button's look (`outline`, `lg`, hidden below `md`); `createCollectionSchema` (name 1–100, description up to 1,000) in `src/lib/validations/collections.ts`; `createCollection` action in `src/actions/collections.ts`; `createCollection(userId, data)` query returns a `CollectionSummary` with `itemCount: 0`
+- Tests: schema, action (signed out, revoked session, invalid input, success, DB error) and query; 230 total
 
 ## History
 

@@ -126,6 +126,20 @@ export const getSidebarCollections = cache(
   },
 );
 
+export interface CollectionCreate {
+  name: string;
+  description: string | null;
+}
+
+/** Creates an empty collection for the user and returns its summary. */
+export async function createCollection(userId: string, data: CollectionCreate): Promise<CollectionSummary> {
+  const collection = await prisma.collection.create({
+    data: { ...data, userId },
+    select: { id: true, name: true, description: true, isFavorite: true },
+  });
+  return { ...collection, itemCount: 0, typeNames: [], dominantType: null };
+}
+
 export const getCollectionStats = cache(async (userId: string): Promise<CollectionStats> => {
   const [totalCollections, favoriteCollections] = await Promise.all([
     prisma.collection.count({ where: { userId } }),
