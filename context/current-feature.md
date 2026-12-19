@@ -1,32 +1,16 @@
-# Current Feature: Global Search / Command Palette
+# Current Feature
 
 ## Status
 
-In Progress
+Not Started
 
 ## Goals
 
-- Command palette opens with Cmd+K (Mac) / Ctrl+K (Windows/Linux) from any signed-in page (`AppShell`)
-- Clicking the TopBar search input opens the palette (the input becomes a trigger, not a real text field)
-- ⌘K hint shown in the search input (Ctrl K on non-Mac)
-- Fuzzy search across all of the signed-in user's items and collections, client-side with no server round-trips while typing
-- Results grouped into an Items section and a Collections section
-- Items show their type icon (`TypeIcon`); collections show their item count
-- Keyboard navigation with arrow keys, Enter selects
-- Selecting an item opens the item drawer (`useItemDrawer().openItem`); selecting a collection navigates to `/collections/[id]`
-- Search data pre-fetched once when the app shell loads, not on each keystroke
+<!-- Bullet points of what success looks like -->
 
 ## Notes
 
-- Spec: `context/features/global-search-spec.md`
-- Use the shadcn `command` component (built on `cmdk`); neither `command` nor `cmdk` is installed yet. cmdk's built-in filter does the fuzzy matching, so no extra search library
-- Search data: items (id, title, type name, content preview) and collections (id, name, itemCount); reuse existing queries where possible — `getCollections(userId)` for collections, `getContentPreviews` (500-char SQL `LEFT()`) for previews rather than loading full content
-- Data scoped to the session user via `getSessionUserId()`; nothing loaded when signed out or the session has errored
-- `ItemDrawerProvider` already wraps `TopBar` in `AppShell`, so the palette can live inside it and call `openItem`
-- The current TopBar search input is display-only, so turning it into a palette trigger changes no existing behaviour
-- Data goes stale after create/edit/delete until refetched; refresh it when the palette opens or after `router.refresh()` (decide during implementation)
-- Unit tests for any new query, server action and utility (e.g. building the search data)
-- Out of scope: server-side search, searching tags or full content, recent searches, pagination
+<!-- Additional context, constraints, or details from spec -->
 
 ## History
 
@@ -74,3 +58,4 @@ In Progress
 - Group Collection Items by Type — `/collections/[id]` renders `CollectionItemGroups` (`src/components/collections/`) instead of one mixed grid: one `<section>` per item type with an `h2` heading (`TypeIcon`, plural label from `getItemTypeLabel`, mono item count); groups from `groupItemsByType(items)` in `src/lib/item-groups.ts` (generic over `{ typeName }`, sidebar system type order via `getSystemTypeOrder`, custom types after by name, keeps each group's pinned-first/newest order, no empty groups); each section reuses its type's view like `/items/[type]` (`FileItemList` for files, `ItemGrid` with `ImageCard`/`ItemCard` otherwise); header and "No items in this collection yet." unchanged; `CollectionItemGroupsSkeleton` (2 sections of heading + 3 cards) replaces the grid skeleton; grouping in memory, no query changes; no `aria-labelledby` ids (custom type names may contain spaces); 264 tests. Tests, lint and build pass; the user checked the page in the browser (Completed)
 - Collection Actions (Edit, Delete, Favorite) — `/collections/[id]` header gets `CollectionActions` (ghost icon buttons: Favorite star showing `isFavorite` but disabled, Edit, Delete; the separate star beside the title removed); collection cards on `/collections` and the dashboard get `CollectionCardMenu`, a 3-dots (`MoreHorizontal`) shadcn dropdown with Edit, Favorite (disabled, "Favorite"/"Unfavorite") and destructive Delete; `CollectionCard` no longer wraps the card in a `<Link>`: the title's link stretches over the card (`after:absolute after:inset-0`, inset focus ring) and the menu sits above it, so clicking anywhere else opens the collection without nesting a button in a link; controlled `EditCollectionDialog` (shared `CollectionForm`, renamed from `NewCollectionForm` via `git mv`, takes an optional `collection` to edit, "Collection updated" toast) and `DeleteCollectionDialog` (shadcn `AlertDialog` naming the collection, says items are kept; from the collection page `router.replace("/collections")`, from cards a refresh) used by both; `updateCollectionSchema` (same rules as create) in `src/lib/validations/collections.ts`; `updateCollection(collectionId, input)` and `deleteCollection(collectionId)` server actions in `src/actions/collections.ts` (`getSessionUserId()`, empty id refused, `{ success, data, error, fieldErrors }`, missing or not owned → "This collection no longer exists.", generic errors); owner-scoped `updateMany`/`deleteMany` queries in `src/lib/db/collections.ts` returning whether a row matched; deleting cascades only `item_collections` rows, so items stay; no migration; 282 tests. Not in scope: favorite toggling, removing single items from a collection. Tests, lint and build pass; not checked in the browser (Completed)
 - Logo Dashboard Link — top bar logo (icon + "DevStash") in `TopBar.tsx` wrapped in a `next/link` to `/dashboard` with `aria-label` "DevStash dashboard" (the name is hidden below `sm`) and a focus-visible ring; inline request, no spec; no actions or utilities changed, so no new tests. Lint and build pass; not checked in the browser (Completed)
+- Global Search / Command Palette — Cmd/Ctrl+K palette from any signed-in page: `CommandPaletteProvider` (`src/components/search/`, inside `ItemDrawerProvider` in `AppShell`, global keydown toggle, `useCommandPalette().openPalette`) renders `CommandPalette` (shadcn `command` on `cmdk` 1.1.1 in a `Dialog` with sr-only title, `loop` arrow navigation; Items group with `TypeIcon`, title and a one-line preview; Collections group with item count via `CommandShortcut`; "No results found.", loading and "Try again" states); selecting an item calls `openItem` (drawer), a collection `router.push("/collections/[id]")`; the TopBar's display-only input replaced by `SearchTrigger` (button styled as the input, placeholder "Search items and collections...", ⌘K on Apple / Ctrl K elsewhere via `useSyncExternalStore` + `isApplePlatform`, `aria-keyshortcuts`); search data from the `getSearchData` server action (`src/actions/search.ts`, `getSessionUserId()`, `{ success, data, error }`) loaded once when the shell mounts by `useSearchData` (`src/hooks/use-search-data.ts`) and refreshed in the background on each open (keeps the last data while loading), filtered in the browser; new `getSearchItems(userId)` query in `src/lib/db/items.ts` (all the user's items newest first, `SEARCH_PREVIEW_MAX_CHARS = 120` preview of content, else URL, else file name; `getContentPreviews` takes an optional length) and `getCollections` reused for collections (trimmed to id/name/itemCount); types in `src/types/search.ts`; `searchFilter` in `src/lib/search.ts` replaced cmdk's subsequence fuzzy match after it proved too lenient (`npm` matched 13 of 25 demo items): every typed word must appear case-insensitively in the title, type or preview, items with all words in the title rank 0.5–1 (closer title matches via cmdk `defaultFilter` higher), others 0.1–0.4 by how many words the title has, unique `item:`/`collection:` values never matched; trade-off: typos and scattered abbreviations no longer match; shadcn `input-group` added; spec in `context/features/global-search-spec.md`; 309 tests. Known gaps: all items load with no cap (paging later), Cmd/Ctrl+K also opens over other dialogs. Tests, lint and build pass; the user checked the palette in the browser (Completed)
