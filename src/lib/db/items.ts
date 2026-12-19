@@ -5,6 +5,7 @@ import {
   getItemTypeNameFromSlug,
   getSystemTypeOrder,
 } from "@/lib/constants/item-types";
+import type { PageRange, Paginated } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 import type { ItemDetail, UploadedFile } from "@/types/item";
 import type { SearchItem } from "@/types/search";
@@ -190,28 +191,34 @@ export const getItemTypeBySlug = cache(
   },
 );
 
-/** The user's items of one type, pinned first, then newest first. */
-export const getItemsByType = cache(
-  async (userId: string, itemTypeId: string): Promise<DashboardItem[]> => {
-    const items = await prisma.item.findMany({
-      where: { userId, itemTypeId },
+/** One page of the items matching `where`, pinned first, then newest first, with the total count. */
+async function getItemsPage(
+  where: Prisma.ItemWhereInput,
+  { skip, take }: PageRange,
+): Promise<Paginated<DashboardItem>> {
+  const [items, totalCount] = await Promise.all([
+    prisma.item.findMany({
+      where,
       orderBy: [{ isPinned: "desc" }, ...newestFirst],
+      skip,
+      take,
       select: dashboardItemSelect,
-    });
-    return toDashboardItems(items);
-  },
+    }),
+    prisma.item.count({ where }),
+  ]);
+  return { rows: await toDashboardItems(items), totalCount };
+}
+
+/** One page of the user's items of one type, pinned first, then newest first. */
+export const getItemsByType = cache(
+  async (userId: string, itemTypeId: string, range: PageRange): Promise<Paginated<DashboardItem>> =>
+    getItemsPage({ userId, itemTypeId }, range),
 );
 
-/** The user's items in one of their collections, pinned first, then newest first. */
+/** One page of the user's items in one of their collections, pinned first, then newest first. */
 export const getItemsByCollection = cache(
-  async (userId: string, collectionId: string): Promise<DashboardItem[]> => {
-    const items = await prisma.item.findMany({
-      where: { userId, collections: { some: { collectionId } } },
-      orderBy: [{ isPinned: "desc" }, ...newestFirst],
-      select: dashboardItemSelect,
-    });
-    return toDashboardItems(items);
-  },
+  async (userId: string, collectionId: string, range: PageRange): Promise<Paginated<DashboardItem>> =>
+    getItemsPage({ userId, collections: { some: { collectionId } } }, range),
 );
 
 const itemDetailSelect = {

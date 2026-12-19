@@ -1,5 +1,6 @@
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma/client";
+import type { PageRange, Paginated } from "@/lib/pagination";
 import { prisma } from "@/lib/prisma";
 
 export interface CollectionSummary {
@@ -126,15 +127,39 @@ export const getSidebarCollections = cache(
   },
 );
 
-/** All of the user's collections for /collections: favorites first, then by name. */
+// Favorites first, then by name; id breaks ties so pages never shift between requests.
+const favoritesThenName: Prisma.CollectionOrderByWithRelationInput[] = [
+  { isFavorite: "desc" },
+  { name: "asc" },
+  { id: "asc" },
+];
+
+/** All of the user's collections, favorites first, then by name (the command palette searches them all). */
 export const getCollections = cache(async (userId: string): Promise<CollectionSummary[]> => {
   const collections = await prisma.collection.findMany({
     where: { userId },
-    orderBy: [{ isFavorite: "desc" }, { name: "asc" }, { id: "asc" }],
+    orderBy: favoritesThenName,
     select: collectionSummarySelect,
   });
   return toCollectionSummaries(collections);
 });
+
+/** One page of the user's collections for /collections, favorites first, then by name. */
+export const getCollectionsPage = cache(
+  async (userId: string, { skip, take }: PageRange): Promise<Paginated<CollectionSummary>> => {
+    const [collections, totalCount] = await Promise.all([
+      prisma.collection.findMany({
+        where: { userId },
+        orderBy: favoritesThenName,
+        skip,
+        take,
+        select: collectionSummarySelect,
+      }),
+      prisma.collection.count({ where: { userId } }),
+    ]);
+    return { rows: await toCollectionSummaries(collections), totalCount };
+  },
+);
 
 export interface CollectionDetail {
   id: string;

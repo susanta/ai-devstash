@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => {
   return {
     tx,
     prisma: {
-      item: { findFirst: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+      item: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
       itemType: { findFirst: vi.fn() },
       $queryRaw: vi.fn(),
       $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -438,14 +438,34 @@ describe("getItemsByType", () => {
     tags: [{ name: "react" }],
   };
 
+  const RANGE = { skip: 0, take: 21 };
+
   it("never selects full content for the list", async () => {
     mocks.prisma.item.findMany.mockResolvedValue([]);
+    mocks.prisma.item.count.mockResolvedValue(0);
 
-    await getItemsByType("user-1", "type-snippet");
+    await getItemsByType("user-1", "type-snippet", RANGE);
 
     const { where, select } = mocks.prisma.item.findMany.mock.calls[0][0];
     expect(where).toEqual({ userId: "user-1", itemTypeId: "type-snippet" });
     expect(select).not.toHaveProperty("content");
+  });
+
+  it("loads only the requested page and counts all the user's items of the type", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([LIST_ROW]);
+    mocks.prisma.item.count.mockResolvedValue(45);
+    mocks.prisma.$queryRaw.mockResolvedValue([]);
+
+    const { rows, totalCount } = await getItemsByType("user-1", "type-snippet", { skip: 42, take: 21 });
+
+    const { orderBy, skip, take } = mocks.prisma.item.findMany.mock.calls[0][0];
+    expect([skip, take]).toEqual([42, 21]);
+    expect(orderBy).toEqual([{ isPinned: "desc" }, { updatedAt: "desc" }, { id: "desc" }]);
+    expect(mocks.prisma.item.count).toHaveBeenCalledWith({
+      where: { userId: "user-1", itemTypeId: "type-snippet" },
+    });
+    expect(rows.map((item) => item.id)).toEqual(["item-1"]);
+    expect(totalCount).toBe(45);
   });
 
   it("uses the content preview, and allows quick copy for text and links only", async () => {
@@ -454,9 +474,10 @@ describe("getItemsByType", () => {
       { ...LIST_ROW, id: "item-2", url: "https://a.dev", itemType: { name: "link" } },
       { ...LIST_ROW, id: "item-3", fileName: "guide.pdf", fileSize: 10, itemType: { name: "file" } },
     ]);
+    mocks.prisma.item.count.mockResolvedValue(3);
     mocks.prisma.$queryRaw.mockResolvedValue([{ id: "item-1", preview: "export function" }]);
 
-    const items = await getItemsByType("user-1", "type-snippet");
+    const { rows: items } = await getItemsByType("user-1", "type-snippet", RANGE);
 
     expect(items.map(({ preview, canCopy }) => ({ preview, canCopy }))).toEqual([
       { preview: "export function", canCopy: true },
@@ -515,15 +536,33 @@ describe("getItemFile", () => {
   });
 });
 describe("getItemsByCollection", () => {
+  const RANGE = { skip: 0, take: 21 };
+
   it("lists the user's items in the collection, pinned first, without full content", async () => {
     mocks.prisma.item.findMany.mockResolvedValue([]);
+    mocks.prisma.item.count.mockResolvedValue(0);
 
-    await getItemsByCollection("user-1", "col-1");
+    await getItemsByCollection("user-1", "col-1", RANGE);
 
     const { where, orderBy, select } = mocks.prisma.item.findMany.mock.calls[0][0];
     expect(where).toEqual({ userId: "user-1", collections: { some: { collectionId: "col-1" } } });
     expect(orderBy[0]).toEqual({ isPinned: "desc" });
     expect(select).not.toHaveProperty("content");
+  });
+
+  it("loads only the requested page and counts every item in the collection", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([]);
+    mocks.prisma.item.count.mockResolvedValue(30);
+
+    const { rows, totalCount } = await getItemsByCollection("user-1", "col-1", { skip: 21, take: 21 });
+
+    const { skip, take } = mocks.prisma.item.findMany.mock.calls[0][0];
+    expect([skip, take]).toEqual([21, 21]);
+    expect(mocks.prisma.item.count).toHaveBeenCalledWith({
+      where: { userId: "user-1", collections: { some: { collectionId: "col-1" } } },
+    });
+    expect(rows).toEqual([]);
+    expect(totalCount).toBe(30);
   });
 
   it("returns items in the card shape with their previews", async () => {
@@ -545,7 +584,11 @@ describe("getItemsByCollection", () => {
     ]);
     mocks.prisma.$queryRaw.mockResolvedValue([{ id: "item-1", preview: "export function" }]);
 
-    const [item] = await getItemsByCollection("user-1", "col-1");
+    mocks.prisma.item.count.mockResolvedValue(1);
+
+    const {
+      rows: [item],
+    } = await getItemsByCollection("user-1", "col-1", RANGE);
 
     expect(item).toMatchObject({ preview: "export function", canCopy: true, typeName: "snippet", tags: ["react"] });
   });
