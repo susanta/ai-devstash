@@ -1,10 +1,9 @@
 import Link from "next/link";
-import { Layers, Search } from "lucide-react";
+import { Layers } from "lucide-react";
 import { NewCollectionDialog } from "@/components/collections/NewCollectionDialog";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
-import { Input } from "@/components/ui/input";
-import { Kbd } from "@/components/ui/kbd";
 import { SidebarToggle } from "@/components/layout/SidebarToggle";
+import { SearchTrigger } from "@/components/search/SearchTrigger";
 
 export function TopBar() {
   return (
@@ -23,17 +22,7 @@ export function TopBar() {
         </Link>
       </div>
 
-      <div className="relative mx-auto w-full max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          type="search"
-          placeholder="Search items, tags, collections..."
-          className="h-9 pr-12 pl-8"
-        />
-        <Kbd className="absolute top-1/2 right-2 hidden -translate-y-1/2 sm:inline-flex">
-          ⌘K
-        </Kbd>
-      </div>
+      <SearchTrigger />
 
       <div className="flex items-center gap-2">
         <NewCollectionDialog />

@@ -17,6 +17,7 @@ vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
 import {
   PREVIEW_MAX_CHARS,
+  SEARCH_PREVIEW_MAX_CHARS,
   createItem,
   deleteItem,
   getContentPreviews,
@@ -26,6 +27,7 @@ import {
   getItemsByCollection,
   getItemsByType,
   getOwnedItemTypeName,
+  getSearchItems,
   updateItem,
 } from "@/lib/db/items";
 
@@ -373,6 +375,50 @@ describe("getContentPreviews", () => {
     expect(maxChars).toBe(PREVIEW_MAX_CHARS);
     expect(ids).toEqual(["item-1", "item-2"]);
     expect(previews).toEqual(new Map([["item-1", "const a = 1;"]]));
+  });
+
+  it("cuts to a custom length when given one", async () => {
+    mocks.prisma.$queryRaw.mockResolvedValue([]);
+
+    await getContentPreviews(["item-1"], 120);
+
+    expect(mocks.prisma.$queryRaw.mock.calls[0][1]).toBe(120);
+  });
+});
+
+describe("getSearchItems", () => {
+  it("lists only the user's items, newest first, without loading full content", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([]);
+
+    expect(await getSearchItems("user-1")).toEqual([]);
+
+    const { where, orderBy, select } = mocks.prisma.item.findMany.mock.calls[0][0];
+    expect(where).toEqual({ userId: "user-1" });
+    expect(orderBy).toEqual([{ updatedAt: "desc" }, { id: "desc" }]);
+    expect(select).not.toHaveProperty("content");
+    expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it("previews short content, then the URL, then the file name", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([
+      { id: "item-1", title: "useDebounce", url: null, fileName: null, itemType: { name: "snippet" } },
+      { id: "item-2", title: "Next.js docs", url: "https://nextjs.org", fileName: null, itemType: { name: "link" } },
+      { id: "item-3", title: "Resume", url: null, fileName: "resume.pdf", itemType: { name: "file" } },
+      { id: "item-4", title: "Empty note", url: null, fileName: null, itemType: { name: "note" } },
+    ]);
+    mocks.prisma.$queryRaw.mockResolvedValue([{ id: "item-1", preview: "export function useDebounce" }]);
+
+    const items = await getSearchItems("user-1");
+
+    const [, maxChars, ids] = mocks.prisma.$queryRaw.mock.calls[0];
+    expect(maxChars).toBe(SEARCH_PREVIEW_MAX_CHARS);
+    expect(ids).toEqual(["item-1", "item-2", "item-3", "item-4"]);
+    expect(items).toEqual([
+      { id: "item-1", title: "useDebounce", typeName: "snippet", preview: "export function useDebounce" },
+      { id: "item-2", title: "Next.js docs", typeName: "link", preview: "https://nextjs.org" },
+      { id: "item-3", title: "Resume", typeName: "file", preview: "resume.pdf" },
+      { id: "item-4", title: "Empty note", typeName: "note", preview: null },
+    ]);
   });
 });
 
