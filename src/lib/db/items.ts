@@ -7,6 +7,7 @@ import {
 } from "@/lib/constants/item-types";
 import { prisma } from "@/lib/prisma";
 import type { ItemDetail, UploadedFile } from "@/types/item";
+import type { SearchItem } from "@/types/search";
 
 export interface ItemStats {
   totalItems: number;
@@ -60,14 +61,17 @@ const newestFirst: Prisma.ItemOrderByWithRelationInput[] = [
 type DashboardItemRow = Prisma.ItemGetPayload<{ select: typeof dashboardItemSelect }>;
 
 /**
- * The first PREVIEW_MAX_CHARS characters of each item's text content, cut in the database
+ * The first `maxChars` characters of each item's text content, cut in the database
  * so full content never loads for lists. Items without content are left out of the map.
  */
-export async function getContentPreviews(itemIds: string[]): Promise<Map<string, string>> {
+export async function getContentPreviews(
+  itemIds: string[],
+  maxChars = PREVIEW_MAX_CHARS,
+): Promise<Map<string, string>> {
   if (itemIds.length === 0) return new Map();
 
   const rows = await prisma.$queryRaw<{ id: string; preview: string }[]>`
-    SELECT "id", LEFT("content", ${PREVIEW_MAX_CHARS}::int) AS "preview"
+    SELECT "id", LEFT("content", ${maxChars}::int) AS "preview"
     FROM "items"
     WHERE "id" = ANY(${itemIds}) AND "content" IS NOT NULL`;
   return new Map(rows.map((row) => [row.id, row.preview]));
@@ -90,6 +94,31 @@ function toDashboardItem(
 async function toDashboardItems(rows: DashboardItemRow[]): Promise<DashboardItem[]> {
   const previews = await getContentPreviews(rows.map((row) => row.id));
   return rows.map((row) => toDashboardItem(row, previews));
+}
+
+/** The command palette shows a single line per item, so search previews are kept short. */
+export const SEARCH_PREVIEW_MAX_CHARS = 120;
+
+/**
+ * All of the user's items for the command palette, newest first: just enough to find and
+ * show each one (title, type, a short preview of its content, URL or file name).
+ */
+export async function getSearchItems(userId: string): Promise<SearchItem[]> {
+  const rows = await prisma.item.findMany({
+    where: { userId },
+    orderBy: newestFirst,
+    select: { id: true, title: true, url: true, fileName: true, itemType: { select: { name: true } } },
+  });
+  const previews = await getContentPreviews(
+    rows.map((row) => row.id),
+    SEARCH_PREVIEW_MAX_CHARS,
+  );
+  return rows.map(({ id, title, url, fileName, itemType }) => ({
+    id,
+    title,
+    typeName: itemType.name,
+    preview: previews.get(id) ?? url ?? fileName,
+  }));
 }
 
 export const getItemStats = cache(async (userId: string): Promise<ItemStats> => {

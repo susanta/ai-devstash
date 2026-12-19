@@ -1,16 +1,32 @@
-# Current Feature
+# Current Feature: Global Search / Command Palette
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Command palette opens with Cmd+K (Mac) / Ctrl+K (Windows/Linux) from any signed-in page (`AppShell`)
+- Clicking the TopBar search input opens the palette (the input becomes a trigger, not a real text field)
+- ⌘K hint shown in the search input (Ctrl K on non-Mac)
+- Fuzzy search across all of the signed-in user's items and collections, client-side with no server round-trips while typing
+- Results grouped into an Items section and a Collections section
+- Items show their type icon (`TypeIcon`); collections show their item count
+- Keyboard navigation with arrow keys, Enter selects
+- Selecting an item opens the item drawer (`useItemDrawer().openItem`); selecting a collection navigates to `/collections/[id]`
+- Search data pre-fetched once when the app shell loads, not on each keystroke
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/global-search-spec.md`
+- Use the shadcn `command` component (built on `cmdk`); neither `command` nor `cmdk` is installed yet. cmdk's built-in filter does the fuzzy matching, so no extra search library
+- Search data: items (id, title, type name, content preview) and collections (id, name, itemCount); reuse existing queries where possible — `getCollections(userId)` for collections, `getContentPreviews` (500-char SQL `LEFT()`) for previews rather than loading full content
+- Data scoped to the session user via `getSessionUserId()`; nothing loaded when signed out or the session has errored
+- `ItemDrawerProvider` already wraps `TopBar` in `AppShell`, so the palette can live inside it and call `openItem`
+- The current TopBar search input is display-only, so turning it into a palette trigger changes no existing behaviour
+- Data goes stale after create/edit/delete until refetched; refresh it when the palette opens or after `router.refresh()` (decide during implementation)
+- Unit tests for any new query, server action and utility (e.g. building the search data)
+- Out of scope: server-side search, searching tags or full content, recent searches, pagination
 
 ## History
 
