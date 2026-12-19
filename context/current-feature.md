@@ -1,16 +1,29 @@
-# Current Feature
+# Current Feature: Group Collection Items by Type
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `/collections/[id]` shows the collection's items grouped by item type instead of one mixed grid
+- Each group starts with a type heading: the type's colored icon (`TypeIcon`), its plural label (`getItemTypeLabel`, e.g. "Snippets") and the group's item count
+- Groups follow the sidebar order of system types (snippet, prompt, command, note, file, image, link via `getSystemTypeOrder`); any custom types come after, sorted by name
+- Only types that have items in the collection get a section (no empty headings)
+- Inside a group the existing order stays (pinned first, then newest)
+- Each group uses the existing card view for its type, matching `/items/[type]`: `ItemCard` grid for text and link types, `ImageCard` gallery grid for images, `FileItemList` for files; drawer and quick copy keep working
+- Page header (name, favorite star, description, total item count) and the empty state stay as they are
+- Skeleton shows a heading-plus-grid section shape
+- A pure grouping helper with unit tests; `npm test`, lint and build pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request: "display the item cards on the collection page as per types with types heading before displaying each types of cards"
+- Grouping is done in memory from `getItemsByCollection` results (already one query, ordered pinned first then newest); no query or migration changes
+- Put the grouping helper in `src/lib/` (e.g. `groupItemsByType(items)` in a new `src/lib/item-groups.ts`) so it can be unit-tested; it returns ordered `{ typeName, items }[]` and keeps each group's item order
+- Headings are section headings (`h2`) under the page's `h1`; reuse the existing `SectionHeader` (`src/components/dashboard/`) if it fits
+- Using `FileItemList` for files (rather than `ItemCard`) is a choice to match `/items/files`; ask if cards are preferred
+- Not in scope: collapsing/expanding groups, filtering by type, changing the `/items/[type]` or dashboard pages
 
 ## History
 
