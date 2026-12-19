@@ -2,14 +2,12 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { Folder, Star } from "lucide-react";
 
-import { ItemGrid, ItemGridSkeleton } from "@/components/items/ItemGrid";
+import { CollectionItemGroups, CollectionItemGroupsSkeleton } from "@/components/collections/CollectionItemGroups";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getCollectionDetail } from "@/lib/db/collections";
 import { getItemsByCollection } from "@/lib/db/items";
-
-const SKELETON_CARD_COUNT = 6;
 
 function CollectionIcon() {
   return (
@@ -46,7 +44,7 @@ async function CollectionContent({ id }: { id: string }) {
           </p>
         </div>
       </header>
-      <ItemGrid items={items} emptyMessage="No items in this collection yet." />
+      <CollectionItemGroups items={items} />
     </>
   );
 }
@@ -62,7 +60,7 @@ function CollectionContentSkeleton() {
           <Skeleton className="h-4 w-16" />
         </div>
       </header>
-      <ItemGridSkeleton count={SKELETON_CARD_COUNT} />
+      <CollectionItemGroupsSkeleton />
     </>
   );
 }
