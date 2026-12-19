@@ -126,6 +126,33 @@ export const getSidebarCollections = cache(
   },
 );
 
+/** All of the user's collections for /collections: favorites first, then by name. */
+export const getCollections = cache(async (userId: string): Promise<CollectionSummary[]> => {
+  const collections = await prisma.collection.findMany({
+    where: { userId },
+    orderBy: [{ isFavorite: "desc" }, { name: "asc" }, { id: "asc" }],
+    select: collectionSummarySelect,
+  });
+  return toCollectionSummaries(collections);
+});
+
+export interface CollectionDetail {
+  id: string;
+  name: string;
+  description: string | null;
+  isFavorite: boolean;
+}
+
+/** One of the user's collections for its page; null if missing or not theirs. */
+export const getCollectionDetail = cache(
+  async (userId: string, collectionId: string): Promise<CollectionDetail | null> => {
+    return prisma.collection.findFirst({
+      where: { id: collectionId, userId },
+      select: { id: true, name: true, description: true, isFavorite: true },
+    });
+  },
+);
+
 export interface CollectionCreate {
   name: string;
   description: string | null;

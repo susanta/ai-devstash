@@ -173,6 +173,18 @@ export const getItemsByType = cache(
   },
 );
 
+/** The user's items in one of their collections, pinned first, then newest first. */
+export const getItemsByCollection = cache(
+  async (userId: string, collectionId: string): Promise<DashboardItem[]> => {
+    const items = await prisma.item.findMany({
+      where: { userId, collections: { some: { collectionId } } },
+      orderBy: [{ isPinned: "desc" }, ...newestFirst],
+      select: dashboardItemSelect,
+    });
+    return toDashboardItems(items);
+  },
+);
+
 const itemDetailSelect = {
   id: true,
   title: true,
