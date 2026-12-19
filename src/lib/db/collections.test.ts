@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   prisma: {
-    collection: { findMany: vi.fn(), create: vi.fn() },
+    collection: { findMany: vi.fn(), create: vi.fn(), count: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }));
@@ -10,7 +10,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 
 import {
+  areCollectionsOwnedBy,
   createCollection,
+  getCollectionOptions,
   getCollectionTypeNames,
   getRecentCollections,
   getSidebarCollections,
@@ -135,5 +137,39 @@ describe("createCollection", () => {
     await expect(createCollection("user-1", { name: "Notes", description: null })).rejects.toThrow(
       "connection lost",
     );
+  });
+});
+describe("getCollectionOptions", () => {
+  it("returns only the user's collections, id and name, sorted by name", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([{ id: "col-1", name: "React Patterns" }]);
+
+    expect(await getCollectionOptions("user-1")).toEqual([{ id: "col-1", name: "React Patterns" }]);
+    expect(mocks.prisma.collection.findMany).toHaveBeenCalledWith({
+      where: { userId: "user-1" },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      select: { id: true, name: true },
+    });
+  });
+});
+
+describe("areCollectionsOwnedBy", () => {
+  it("skips the database for an empty list", async () => {
+    expect(await areCollectionsOwnedBy("user-1", [])).toBe(true);
+    expect(mocks.prisma.collection.count).not.toHaveBeenCalled();
+  });
+
+  it("counts only the user's collections among the ids", async () => {
+    mocks.prisma.collection.count.mockResolvedValue(2);
+
+    expect(await areCollectionsOwnedBy("user-1", ["col-1", "col-2"])).toBe(true);
+    expect(mocks.prisma.collection.count).toHaveBeenCalledWith({
+      where: { userId: "user-1", id: { in: ["col-1", "col-2"] } },
+    });
+  });
+
+  it("is false when any id is missing or someone else's", async () => {
+    mocks.prisma.collection.count.mockResolvedValue(1);
+
+    expect(await areCollectionsOwnedBy("user-1", ["col-1", "other-users-col"])).toBe(false);
   });
 });

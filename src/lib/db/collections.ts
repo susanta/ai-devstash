@@ -140,6 +140,27 @@ export async function createCollection(userId: string, data: CollectionCreate): 
   return { ...collection, itemCount: 0, typeNames: [], dominantType: null };
 }
 
+export interface CollectionOption {
+  id: string;
+  name: string;
+}
+
+/** All of the user's collections by name, for the item forms' collections picker. */
+export async function getCollectionOptions(userId: string): Promise<CollectionOption[]> {
+  return prisma.collection.findMany({
+    where: { userId },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: { id: true, name: true },
+  });
+}
+
+/** Whether every id is one of the user's collections (true for an empty list). */
+export async function areCollectionsOwnedBy(userId: string, collectionIds: string[]): Promise<boolean> {
+  if (collectionIds.length === 0) return true;
+  const count = await prisma.collection.count({ where: { userId, id: { in: collectionIds } } });
+  return count === collectionIds.length;
+}
+
 export const getCollectionStats = cache(async (userId: string): Promise<CollectionStats> => {
   const [totalCollections, favoriteCollections] = await Promise.all([
     prisma.collection.count({ where: { userId } }),

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   createItemSchema,
   formDataToUpdateItemInput,
+  ITEM_MAX_COLLECTIONS,
   ITEM_MAX_TAGS,
   ITEM_TAG_MAX_LENGTH,
   ITEM_TITLE_MAX_LENGTH,
@@ -19,6 +20,7 @@ const VALID_INPUT: UpdateItemInput = {
   language: "typescript",
   url: null,
   tags: ["react", "hooks"],
+  collectionIds: ["col-1"],
 };
 
 function parse(overrides: Partial<UpdateItemInput>) {
@@ -72,6 +74,19 @@ describe("updateItemSchema", () => {
     expect(fieldErrors({ tags: Array.from({ length: ITEM_MAX_TAGS + 1 }, (_, i) => `t${i}`) })).toEqual([
       "tags",
     ]);
+  });
+
+  it("defaults collections to none and removes repeated ids", () => {
+    expect(parse({ collectionIds: undefined }).data?.collectionIds).toEqual([]);
+    expect(parse({ collectionIds: ["col-1", "col-2", "col-1"] }).data?.collectionIds).toEqual(["col-1", "col-2"]);
+  });
+
+  it("rejects empty, too long or too many collection ids", () => {
+    expect(fieldErrors({ collectionIds: [""] })).toEqual(["collectionIds"]);
+    expect(fieldErrors({ collectionIds: ["a".repeat(101)] })).toEqual(["collectionIds"]);
+    expect(
+      fieldErrors({ collectionIds: Array.from({ length: ITEM_MAX_COLLECTIONS + 1 }, (_, i) => `col-${i}`) }),
+    ).toEqual(["collectionIds"]);
   });
 });
 
@@ -142,6 +157,8 @@ describe("formDataToUpdateItemInput", () => {
     formData.set("language", "ts");
     formData.set("url", "https://example.com");
     formData.set("tags", "react, hooks, react");
+    formData.append("collectionIds", "col-1");
+    formData.append("collectionIds", "col-2");
 
     expect(formDataToUpdateItemInput(formData)).toEqual({
       title: "Title",
@@ -150,7 +167,16 @@ describe("formDataToUpdateItemInput", () => {
       language: "ts",
       url: "https://example.com",
       tags: ["react", "hooks"],
+      collectionIds: ["col-1", "col-2"],
     });
+  });
+
+  it("ignores file values posted as collection ids", () => {
+    const formData = new FormData();
+    formData.append("collectionIds", "col-1");
+    formData.append("collectionIds", new Blob(["x"]));
+
+    expect(formDataToUpdateItemInput(formData).collectionIds).toEqual(["col-1"]);
   });
 
   it("returns null for fields the form didn't render and an empty title when missing", () => {
@@ -161,6 +187,7 @@ describe("formDataToUpdateItemInput", () => {
       language: null,
       url: null,
       tags: [],
+      collectionIds: [],
     });
   });
 

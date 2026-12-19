@@ -8,9 +8,11 @@ const mocks = vi.hoisted(() => ({
   createItem: vi.fn(),
   getItemCopyText: vi.fn(),
   deleteFromR2: vi.fn(),
+  areCollectionsOwnedBy: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
+vi.mock("@/lib/db/collections", () => ({ areCollectionsOwnedBy: mocks.areCollectionsOwnedBy }));
 vi.mock("@/lib/r2", () => ({ deleteFromR2: mocks.deleteFromR2 }));
 vi.mock("@/lib/db/items", () => ({
   getOwnedItemTypeName: mocks.getOwnedItemTypeName,
@@ -31,9 +33,20 @@ const INPUT: UpdateItemInput = {
   language: "javascript",
   url: "https://example.com",
   tags: ["react", "react", "hooks"],
+  collectionIds: ["col-1", "col-2", "col-1"],
 };
 
 const UPDATED_ITEM = { id: "item-1", title: "New title" } as ItemDetail;
+
+const INVALID_COLLECTIONS_RESULT = {
+  success: false,
+  error: "Please fix the highlighted fields.",
+  fieldErrors: { collectionIds: ["Some collections no longer exist. Choose them again."] },
+};
+
+beforeEach(() => {
+  mocks.areCollectionsOwnedBy.mockResolvedValue(true);
+});
 
 function signInAs(userId: string | null) {
   mocks.auth.mockResolvedValue(userId ? { user: { id: userId } } : null);
@@ -99,6 +112,7 @@ describe("updateItem", () => {
       content: "console.log(1);",
       language: "javascript",
       tags: ["react", "hooks"],
+      collectionIds: ["col-1", "col-2"],
     });
     expect(result).toEqual({ success: true, data: UPDATED_ITEM });
   });
@@ -113,7 +127,42 @@ describe("updateItem", () => {
       description: "New description",
       url: "https://example.com",
       tags: ["react", "hooks"],
+      collectionIds: ["col-1", "col-2"],
     });
+  });
+
+  it("checks the chosen collections belong to the user", async () => {
+    await updateItem("item-1", INPUT);
+
+    expect(mocks.areCollectionsOwnedBy).toHaveBeenCalledWith("user-1", ["col-1", "col-2"]);
+  });
+
+  it("refuses collections that aren't the user's without saving anything", async () => {
+    mocks.areCollectionsOwnedBy.mockResolvedValue(false);
+
+    const result = await updateItem("item-1", INPUT);
+
+    expect(result).toEqual(INVALID_COLLECTIONS_RESULT);
+    expect(mocks.updateItem).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for invalid collection ids without touching the database", async () => {
+    const result = await updateItem("item-1", { ...INPUT, collectionIds: [""] });
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.fieldErrors?.collectionIds).toEqual(["Choose a valid collection"]);
+    expect(mocks.areCollectionsOwnedBy).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the collections check fails", async () => {
+    mocks.areCollectionsOwnedBy.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await updateItem("item-1", INPUT);
+
+    expect(result).toEqual({ success: false, error: "Could not save your changes. Please try again." });
+    expect(mocks.updateItem).not.toHaveBeenCalled();
   });
 
   it("refuses an empty item id without touching the database", async () => {
@@ -150,16 +199,20 @@ describe("updateItemFromForm", () => {
     mocks.updateItem.mockResolvedValue(UPDATED_ITEM);
   });
 
-  function editForm(fields: Record<string, string>): FormData {
+  function editForm(fields: Record<string, string>, collectionIds: string[] = []): FormData {
     const formData = new FormData();
     for (const [name, value] of Object.entries(fields)) formData.set(name, value);
+    for (const id of collectionIds) formData.append("collectionIds", id);
     return formData;
   }
 
   it("saves the posted form fields through the same validation", async () => {
     const result = await updateItemFromForm(
       "item-1",
-      editForm({ title: " Title ", description: "", content: "code", language: "ts", tags: "a, b, a" }),
+      editForm({ title: " Title ", description: "", content: "code", language: "ts", tags: "a, b, a" }, [
+        "col-1",
+        "col-2",
+      ]),
     );
 
     expect(mocks.updateItem).toHaveBeenCalledWith("user-1", "item-1", {
@@ -168,6 +221,7 @@ describe("updateItemFromForm", () => {
       content: "code",
       language: "ts",
       tags: ["a", "b"],
+      collectionIds: ["col-1", "col-2"],
     });
     expect(result).toEqual({ success: true, data: UPDATED_ITEM });
   });
@@ -255,7 +309,9 @@ describe("createItem", () => {
       language: "javascript",
       file: null,
       tags: ["react", "hooks"],
+      collectionIds: ["col-1", "col-2"],
     });
+    expect(mocks.areCollectionsOwnedBy).toHaveBeenCalledWith("user-1", ["col-1", "col-2"]);
     expect(result).toEqual({ success: true, data: UPDATED_ITEM });
   });
 
@@ -269,7 +325,23 @@ describe("createItem", () => {
       url: "https://example.com",
       file: null,
       tags: ["react", "hooks"],
+      collectionIds: ["col-1", "col-2"],
     });
+  });
+
+  it("creates the item in no collection when none are chosen", async () => {
+    await createItem({ ...CREATE_INPUT, collectionIds: undefined });
+
+    expect(mocks.createItem).toHaveBeenCalledWith("user-1", expect.objectContaining({ collectionIds: [] }));
+  });
+
+  it("refuses collections that aren't the user's without creating anything", async () => {
+    mocks.areCollectionsOwnedBy.mockResolvedValue(false);
+
+    const result = await createItem(CREATE_INPUT);
+
+    expect(result).toEqual(INVALID_COLLECTIONS_RESULT);
+    expect(mocks.createItem).not.toHaveBeenCalled();
   });
 
   it("returns a generic error when the database fails", async () => {
@@ -303,7 +375,19 @@ describe("createItem", () => {
         description: "New description",
         file: PDF,
         tags: ["react", "hooks"],
+        collectionIds: ["col-1", "col-2"],
       });
+    });
+
+    it("keeps the upload when the collections check fails", async () => {
+      mocks.areCollectionsOwnedBy.mockRejectedValue(new Error("connection lost"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const result = await createItem({ ...CREATE_INPUT, typeName: "image", file: PNG });
+
+      expect(result).toEqual({ success: false, error: "Could not create this item. Please try again." });
+      expect(mocks.createItem).not.toHaveBeenCalled();
+      expect(mocks.deleteFromR2).not.toHaveBeenCalled();
     });
 
     it("refuses another user's upload key without touching the database", async () => {

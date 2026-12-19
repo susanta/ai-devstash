@@ -1,16 +1,31 @@
-# Current Feature
+# Current Feature: Add Items to Collections
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- A collections input in the new item form (`NewItemForm`) and the drawer edit form (`ItemEditForm`) lets the user pick zero, one or several of their own collections
+- The input lists all of the signed-in user's collections (by name); it handles having no collections yet (empty state hint, not an error)
+- Creating an item with selected collections adds it to each of them (`ItemCollection` rows)
+- Editing an item replaces its collection memberships with the selection: newly picked collections are added, unpicked ones removed (the item and the collections themselves are untouched)
+- The edit form starts with the item's current collections selected; the read-only collections section in edit mode is replaced by the input (view mode keeps showing the collections)
+- `createItemSchema` / `updateItemSchema` take a `collectionIds` array (deduped, capped), validated client side and again in the `createItem` / `updateItem` server actions
+- Server only accepts collection ids owned by the signed-in user; any foreign or missing id fails the request with a field error, nothing saved
+- Membership changes happen in the same transaction as the item create/update
+- After saving, `router.refresh()` updates collection item counts in the sidebar and dashboard
+- Tests for the schema changes, the actions (auth, invalid input, foreign collection ids, success, error) and the queries; `npm test`, lint and build pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request: "Add functionality to add an item to a single or multiple collections. Add an input to the new/edit item forms where we can select from the available collections to add the item to. Don't worry about displaying the collection pages yet."
+- No schema migration needed: `ItemCollection` join table (`itemId`, `collectionId`, `addedAt`) already exists
+- `ItemDetail.collections` (`{ id, name }[]`) already returned by `getItemDetail`, so the edit form has the current selection
+- Need a lightweight query for the user's collection options (id + name), loaded for the forms (server action or passed down from `AppShell`/top bar)
+- Keep `addedAt` for memberships that stay selected on edit (only add/remove the differences)
+- Picker UI: a multi-select built from existing shadcn pieces (e.g. popover/command with checkboxes, or a checkbox list) — pick the simplest that fits the dialog and drawer; ask before adding new shadcn components if unclear
+- Not in scope: `/collections` pages, creating a collection from inside the picker, collection default types, free-tier limits
 
 ## History
 
