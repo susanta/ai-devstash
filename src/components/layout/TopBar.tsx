@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Layers, Search } from "lucide-react";
 import { NewCollectionDialog } from "@/components/collections/NewCollectionDialog";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
@@ -10,10 +11,16 @@ export function TopBar() {
     <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-4 border-b bg-background px-4">
       <div className="flex items-center gap-2 md:w-56">
         <SidebarToggle />
-        <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Layers className="size-4" />
-        </div>
-        <span className="hidden font-semibold sm:inline">DevStash</span>
+        <Link
+          href="/dashboard"
+          aria-label="DevStash dashboard"
+          className="flex items-center gap-2 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+            <Layers className="size-4" />
+          </div>
+          <span className="hidden font-semibold sm:inline">DevStash</span>
+        </Link>
       </div>
 
       <div className="relative mx-auto w-full max-w-md">
