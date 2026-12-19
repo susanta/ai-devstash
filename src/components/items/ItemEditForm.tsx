@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useActionState, useId } from "react";
+import { useActionState, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { updateItemFromForm, type UpdateItemFieldErrors, type UpdateItemResult } from "@/actions/items";
+import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
 import { ItemContentField } from "@/components/items/ItemContentField";
-import { ItemCollectionsSection, ItemDetailsList } from "@/components/items/ItemDrawerBody";
+import { ItemDetailsList } from "@/components/items/ItemDrawerBody";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
     fieldErrors,
     readOnly: isSaving,
   });
+  const [collectionIds, setCollectionIds] = useState(() => item.collections.map((collection) => collection.id));
 
   return (
     <>
@@ -127,7 +129,15 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
           <Input {...inputProps("tags")} placeholder="react, hooks" />
         </Field>
 
-        <ItemCollectionsSection collections={item.collections} />
+        <ItemCollectionsPicker
+          id={`${formId}-collections`}
+          name="collectionIds"
+          value={collectionIds}
+          onChange={setCollectionIds}
+          disabled={isSaving}
+          errors={fieldErrors.collectionIds}
+        />
+
         <ItemDetailsList item={item} showLanguage={!fields.language} />
       </form>
     </>

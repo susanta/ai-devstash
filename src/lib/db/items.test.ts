@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => {
-  const tx = { item: { update: vi.fn() } };
+  const tx = { item: { update: vi.fn() }, itemCollection: { deleteMany: vi.fn(), createMany: vi.fn() } };
   return {
     tx,
     prisma: {
@@ -133,10 +133,44 @@ describe("updateItem", () => {
     content: "new content",
     language: "typescript",
     tags: ["react", "testing"],
+    collectionIds: ["col-1", "col-3"],
   };
 
   beforeEach(() => {
     mocks.tx.item.update.mockResolvedValue({ ...ITEM_ROW, title: "New title" });
+  });
+
+  it("removes collections no longer chosen and adds new ones, keeping existing links", async () => {
+    await updateItem("user-1", "item-1", UPDATE);
+
+    expect(mocks.tx.itemCollection.deleteMany).toHaveBeenCalledWith({
+      where: { itemId: "item-1", collectionId: { notIn: ["col-1", "col-3"] } },
+    });
+    expect(mocks.tx.itemCollection.createMany).toHaveBeenCalledWith({
+      data: [
+        { itemId: "item-1", collectionId: "col-1" },
+        { itemId: "item-1", collectionId: "col-3" },
+      ],
+      skipDuplicates: true,
+    });
+    expect(mocks.tx.item.update.mock.calls[1][0].data).not.toHaveProperty("collectionIds");
+  });
+
+  it("removes every collection link when none are chosen", async () => {
+    await updateItem("user-1", "item-1", { ...UPDATE, collectionIds: [] });
+
+    expect(mocks.tx.itemCollection.deleteMany).toHaveBeenCalledWith({
+      where: { itemId: "item-1", collectionId: { notIn: [] } },
+    });
+    expect(mocks.tx.itemCollection.createMany).toHaveBeenCalledWith({ data: [], skipDuplicates: true });
+  });
+
+  it("changes no collection links when the item isn't the user's", async () => {
+    mocks.tx.item.update.mockRejectedValueOnce(new Error("Record not found"));
+
+    await expect(updateItem("user-1", "someone-elses-item", UPDATE)).rejects.toThrow("Record not found");
+    expect(mocks.tx.itemCollection.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.tx.itemCollection.createMany).not.toHaveBeenCalled();
   });
 
   it("clears the old tags, then saves the fields and connects or creates the new tags", async () => {
@@ -190,6 +224,7 @@ describe("createItem", () => {
     content: "code",
     language: "ts",
     tags: ["react"],
+    collectionIds: [],
   };
 
   beforeEach(() => {
@@ -214,12 +249,28 @@ describe("createItem", () => {
         userId: "user-1",
         itemTypeId: "type-snippet",
         tags: { connectOrCreate: [{ where: { name: "react" }, create: { name: "react" } }] },
+        collections: { create: [] },
       },
     });
   });
 
+  it("adds the new item to the chosen collections in the same insert", async () => {
+    await createItem("user-1", { ...CREATE, collectionIds: ["col-1", "col-2"] });
+
+    const { data } = mocks.prisma.item.create.mock.calls[0][0];
+    expect(data.collections).toEqual({ create: [{ collectionId: "col-1" }, { collectionId: "col-2" }] });
+    expect(data).not.toHaveProperty("collectionIds");
+  });
+
   it("stores links as URL content", async () => {
-    await createItem("user-1", { typeName: "link", title: "Docs", description: null, url: "https://a.dev", tags: [] });
+    await createItem("user-1", {
+      typeName: "link",
+      title: "Docs",
+      description: null,
+      url: "https://a.dev",
+      tags: [],
+      collectionIds: [],
+    });
 
     expect(mocks.prisma.item.create.mock.calls[0][0].data).toMatchObject({
       contentType: "URL",
@@ -233,6 +284,7 @@ describe("createItem", () => {
       title: "Logo",
       description: null,
       tags: [],
+      collectionIds: [],
       file: { key: "uploads/user-1/abc.png", fileName: "logo.png", fileSize: 512 },
     });
 

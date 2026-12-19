@@ -243,16 +243,25 @@ export interface ItemUpdate {
   language?: string | null;
   url?: string | null;
   tags: string[];
+  /** The user's collections the item should be in; the caller checks they're the user's. */
+  collectionIds: string[];
 }
 
 /**
- * Saves the user's item and replaces its tags (creating tags that don't exist yet).
- * Throws Prisma's P2025 if the item is missing or not theirs.
+ * Saves the user's item, replaces its tags (creating tags that don't exist yet) and sets its
+ * collections: memberships no longer chosen are removed, new ones added, kept ones untouched
+ * (so their `addedAt` stays). Throws Prisma's P2025 if the item is missing or not theirs.
  */
 export async function updateItem(userId: string, itemId: string, data: ItemUpdate): Promise<ItemDetail> {
-  const { tags, ...fields } = data;
+  const { tags, collectionIds, ...fields } = data;
   const item = await prisma.$transaction(async (tx) => {
+    // Runs first: throws if the item isn't the user's, before any collection link changes.
     await tx.item.update({ where: { id: itemId, userId }, data: { tags: { set: [] } } });
+    await tx.itemCollection.deleteMany({ where: { itemId, collectionId: { notIn: collectionIds } } });
+    await tx.itemCollection.createMany({
+      data: collectionIds.map((collectionId) => ({ itemId, collectionId })),
+      skipDuplicates: true,
+    });
     return tx.item.update({
       where: { id: itemId, userId },
       data: {
@@ -281,11 +290,11 @@ function getContentType(typeName: string): ItemDetail["contentType"] {
 }
 
 /**
- * Creates an item of a system type for the user (connecting or creating its tags)
- * and returns it. Throws if the system type doesn't exist.
+ * Creates an item of a system type for the user (connecting or creating its tags, adding it
+ * to the chosen collections) and returns it. Throws if the system type doesn't exist.
  */
 export async function createItem(userId: string, data: ItemCreate): Promise<ItemDetail> {
-  const { typeName, tags, file, ...fields } = data;
+  const { typeName, tags, file, collectionIds, ...fields } = data;
   const itemType = await prisma.itemType.findFirst({
     where: { name: typeName, isSystem: true, userId: null },
     select: { id: true },
@@ -301,6 +310,9 @@ export async function createItem(userId: string, data: ItemCreate): Promise<Item
       itemTypeId: itemType.id,
       tags: {
         connectOrCreate: tags.map((name) => ({ where: { name }, create: { name } })),
+      },
+      collections: {
+        create: collectionIds.map((collectionId) => ({ collectionId })),
       },
     },
     select: itemDetailSelect,

@@ -4,6 +4,7 @@ import { z } from "zod";
 
 import { getSessionUserId } from "@/lib/auth/session";
 import { getItemTypeFields } from "@/lib/constants/item-types";
+import { areCollectionsOwnedBy } from "@/lib/db/collections";
 import {
   createItem as createItemInDb,
   deleteItem as deleteItemInDb,
@@ -37,6 +38,12 @@ const UPDATE_ITEM_ERROR = "Could not save your changes. Please try again.";
 const DELETE_ITEM_ERROR = "Could not delete this item. Please try again.";
 const CREATE_ITEM_ERROR = "Could not create this item. Please try again.";
 const INVALID_UPLOAD_ERROR = "Upload the file again.";
+const INVALID_COLLECTIONS_ERROR = "Some collections no longer exist. Choose them again.";
+
+/** Field error for collection ids that aren't (or are no longer) the user's. */
+function invalidCollectionsResult(): { success: false; error: string; fieldErrors: { collectionIds: string[] } } {
+  return { success: false, error: INVALID_INPUT_ERROR, fieldErrors: { collectionIds: [INVALID_COLLECTIONS_ERROR] } };
+}
 
 export type CreateItemFieldErrors = Partial<Record<keyof CreateItemInput, string[]>>;
 
@@ -58,6 +65,7 @@ function toItemUpdate(typeName: string, data: UpdateItemData): ItemUpdate {
     title: data.title,
     description: data.description,
     tags: data.tags,
+    collectionIds: data.collectionIds,
     ...(fields.content && { content: data.content }),
     ...(fields.language && { language: data.language }),
     ...(fields.url && { url: data.url }),
@@ -82,6 +90,14 @@ export async function createItem(input: CreateItemInput): Promise<CreateItemResu
   const file = getItemTypeFields(typeName).file ? parsed.data.file : null;
   if (file && !isOwnUploadOfKind(userId, file.key, typeName)) {
     return { success: false, error: INVALID_INPUT_ERROR, fieldErrors: { file: [INVALID_UPLOAD_ERROR] } };
+  }
+
+  // Checked apart from the insert so a lookup failure doesn't delete the user's upload.
+  try {
+    if (!(await areCollectionsOwnedBy(userId, parsed.data.collectionIds))) return invalidCollectionsResult();
+  } catch (error) {
+    console.error("Checking item collections failed", error);
+    return { success: false, error: CREATE_ITEM_ERROR };
   }
 
   try {
@@ -127,6 +143,7 @@ export async function updateItem(itemId: string, input: UpdateItemInput): Promis
   try {
     const typeName = await getOwnedItemTypeName(userId, itemId);
     if (!typeName) return { success: false, error: NOT_FOUND_ERROR };
+    if (!(await areCollectionsOwnedBy(userId, parsed.data.collectionIds))) return invalidCollectionsResult();
 
     const item = await updateItemInDb(userId, itemId, toItemUpdate(typeName, parsed.data));
     return { success: true, data: item };

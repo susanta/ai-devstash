@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   createCollection: vi.fn(),
+  getCollectionOptions: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
-vi.mock("@/lib/db/collections", () => ({ createCollection: mocks.createCollection }));
+vi.mock("@/lib/db/collections", () => ({
+  createCollection: mocks.createCollection,
+  getCollectionOptions: mocks.getCollectionOptions,
+}));
 
-import { createCollection } from "@/actions/collections";
+import { createCollection, getCollectionOptions } from "@/actions/collections";
 import type { CollectionSummary } from "@/lib/db/collections";
 
 const CREATED: CollectionSummary = {
@@ -74,5 +78,42 @@ describe("createCollection", () => {
     const result = await createCollection({ name: "React Patterns" });
 
     expect(result).toEqual({ success: false, error: "Could not create this collection. Please try again." });
+  });
+});
+
+describe("getCollectionOptions", () => {
+  const OPTIONS = [{ id: "col-1", name: "React Patterns" }];
+
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.getCollectionOptions.mockResolvedValue(OPTIONS);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    expect(await getCollectionOptions()).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.getCollectionOptions).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    mocks.auth.mockResolvedValue({ user: { id: "user-1" }, error: "RefreshTokenError" });
+
+    expect(await getCollectionOptions()).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.getCollectionOptions).not.toHaveBeenCalled();
+  });
+
+  it("returns the signed-in user's collections", async () => {
+    const result = await getCollectionOptions();
+
+    expect(mocks.getCollectionOptions).toHaveBeenCalledWith("user-1");
+    expect(result).toEqual({ success: true, data: OPTIONS });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.getCollectionOptions.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await getCollectionOptions()).toEqual({ success: false, error: "Could not load your collections." });
   });
 });

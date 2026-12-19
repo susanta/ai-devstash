@@ -11,6 +11,8 @@ export const ITEM_LANGUAGE_MAX_LENGTH = 50;
 export const ITEM_URL_MAX_LENGTH = 2_048;
 export const ITEM_TAG_MAX_LENGTH = 50;
 export const ITEM_MAX_TAGS = 20;
+export const ITEM_MAX_COLLECTIONS = 100;
+const COLLECTION_ID_MAX_LENGTH = 100;
 
 /** Trimmed optional text; blank becomes null. */
 function optionalTrimmedText(max: number, label: string) {
@@ -22,9 +24,9 @@ function optionalTrimmedText(max: number, label: string) {
     .transform((value) => value || null);
 }
 
-/** Removes repeated tags, keeping the first spelling. Case is kept, so "React" and "react" differ. */
-function dedupe(tags: string[]): string[] {
-  return [...new Set(tags)];
+/** Removes repeats, keeping the first. Case is kept, so tags "React" and "react" differ. */
+function dedupe(values: string[]): string[] {
+  return [...new Set(values)];
 }
 
 export const updateItemSchema = z.object({
@@ -54,6 +56,12 @@ export const updateItemSchema = z.object({
         .max(ITEM_TAG_MAX_LENGTH, `Tags must be at most ${ITEM_TAG_MAX_LENGTH} characters`),
     )
     .max(ITEM_MAX_TAGS, `Use at most ${ITEM_MAX_TAGS} tags`)
+    .transform(dedupe),
+  // Ids of the user's collections to keep the item in; the action checks they're the user's.
+  collectionIds: z
+    .array(z.string().min(1, "Choose a valid collection").max(COLLECTION_ID_MAX_LENGTH, "Choose a valid collection"))
+    .max(ITEM_MAX_COLLECTIONS, `Choose at most ${ITEM_MAX_COLLECTIONS} collections`)
+    .default([])
     .transform(dedupe),
 });
 
@@ -105,6 +113,7 @@ export function formDataToUpdateItemInput(formData: FormData): UpdateItemInput {
     language: formText(formData, "language"),
     url: formText(formData, "url"),
     tags: parseTagsInput(formText(formData, "tags") ?? ""),
+    collectionIds: formData.getAll("collectionIds").filter((value): value is string => typeof value === "string"),
   };
 }
 

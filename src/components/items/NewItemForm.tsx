@@ -7,6 +7,7 @@ import { z } from "zod";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
 import { FileUpload } from "@/components/items/FileUpload";
+import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
 import { ItemContentField } from "@/components/items/ItemContentField";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { ItemTypePicker } from "@/components/items/ItemTypePicker";
@@ -26,6 +27,7 @@ function toCreateItemInput(
   typeName: CreatableItemType,
   values: ItemFormValues,
   file: UploadedFile | null,
+  collectionIds: string[],
 ): CreateItemInput {
   const fields = getItemTypeFields(typeName);
   return {
@@ -37,6 +39,7 @@ function toCreateItemInput(
     url: fields.url ? values.url : null,
     file: fields.file ? file : null,
     tags: parseTagsInput(values.tags),
+    collectionIds,
   };
 }
 
@@ -53,6 +56,7 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
   const formId = useId();
   const [typeName, setTypeName] = useState<CreatableItemType>(defaultType);
   const [fieldErrors, setFieldErrors] = useState<CreateItemFieldErrors>({});
+  const [collectionIds, setCollectionIds] = useState<string[]>([]);
   const { values, setValue, inputProps } = useItemFormValues(EMPTY_ITEM_FORM_VALUES, {
     formId,
     fieldErrors,
@@ -72,7 +76,7 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
     event.preventDefault();
     if (isPending || upload.uploading) return;
 
-    const input = toCreateItemInput(typeName, values, upload.file);
+    const input = toCreateItemInput(typeName, values, upload.file, collectionIds);
     const parsed = createItemSchema.safeParse(input);
     if (!parsed.success) {
       setFieldErrors(z.flattenError(parsed.error).fieldErrors);
@@ -153,6 +157,14 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
         <Field id={`${formId}-tags`} label="Tags" errors={fieldErrors.tags} hint="Separate tags with commas.">
           <Input {...inputProps("tags")} placeholder="react, hooks" />
         </Field>
+
+        <ItemCollectionsPicker
+          id={`${formId}-collections`}
+          value={collectionIds}
+          onChange={setCollectionIds}
+          disabled={isPending}
+          errors={fieldErrors.collectionIds}
+        />
       </div>
 
       <DialogFooter>
