@@ -23,6 +23,7 @@ import {
   getCollectionDetail,
   getCollectionOptions,
   getCollections,
+  getCollectionsPage,
   getCollectionTypeNames,
   getRecentCollections,
   getSidebarCollections,
@@ -232,6 +233,38 @@ describe("getCollections", () => {
 
     expect(await getCollections("user-1")).toEqual([]);
     expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("getCollectionsPage", () => {
+  it("loads only the requested page in the /collections order and counts all the user's collections", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([collectionRow("col-22", 2)]);
+    mocks.prisma.collection.count.mockResolvedValue(25);
+    mocks.prisma.$queryRaw.mockResolvedValue([{ collectionId: "col-22", typeName: "note", count: 2 }]);
+
+    const { rows, totalCount } = await getCollectionsPage("user-1", { skip: 21, take: 21 });
+
+    expect(mocks.prisma.collection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1" },
+        orderBy: [{ isFavorite: "desc" }, { name: "asc" }, { id: "asc" }],
+        skip: 21,
+        take: 21,
+      }),
+    );
+    expect(mocks.prisma.collection.count).toHaveBeenCalledWith({ where: { userId: "user-1" } });
+    expect(rows.map((c) => [c.id, c.itemCount, c.dominantType])).toEqual([["col-22", 2, "note"]]);
+    expect(totalCount).toBe(25);
+  });
+
+  it("only looks up item types for the collections on the page", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([collectionRow("col-1", 1), collectionRow("col-2", 0)]);
+    mocks.prisma.collection.count.mockResolvedValue(50);
+    mocks.prisma.$queryRaw.mockResolvedValue([]);
+
+    await getCollectionsPage("user-1", { skip: 0, take: 21 });
+
+    expect(mocks.prisma.$queryRaw.mock.calls[0][1]).toEqual(["col-1", "col-2"]);
   });
 });
 

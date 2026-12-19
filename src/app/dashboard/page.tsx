@@ -7,13 +7,12 @@ import {
 import { RecentItems, RecentItemsSkeleton } from "@/components/dashboard/RecentItems";
 import { StatsCards, StatsCardsSkeleton } from "@/components/dashboard/StatsCards";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DASHBOARD_COLLECTIONS_LIMIT, DASHBOARD_RECENT_ITEMS_LIMIT } from "@/lib/constants/pagination";
 import type { DashboardStats } from "@/lib/dashboard";
 import { getCollectionStats, getRecentCollections } from "@/lib/db/collections";
 import { getItemStats, getPinnedItems, getRecentItems } from "@/lib/db/items";
 import { getCurrentUser } from "@/lib/db/users";
 
-const RECENT_COLLECTIONS_LIMIT = 6;
-const RECENT_ITEMS_LIMIT = 10;
 const PINNED_ITEMS_LIMIT = 6;
 const EMPTY_STATS: DashboardStats = {
   totalItems: 0,
@@ -59,7 +58,7 @@ async function DashboardStatsCards() {
 
 async function RecentCollectionsSection() {
   const user = await getCurrentUser();
-  const collections = user ? await getRecentCollections(user.id, RECENT_COLLECTIONS_LIMIT) : [];
+  const collections = user ? await getRecentCollections(user.id, DASHBOARD_COLLECTIONS_LIMIT) : [];
   return <RecentCollections collections={collections} />;
 }
 
@@ -71,7 +70,7 @@ async function PinnedItemsSection() {
 
 async function RecentItemsSection() {
   const user = await getCurrentUser();
-  const items = user ? await getRecentItems(user.id, RECENT_ITEMS_LIMIT) : [];
+  const items = user ? await getRecentItems(user.id, DASHBOARD_RECENT_ITEMS_LIMIT) : [];
   return <RecentItems items={items} />;
 }
 
@@ -89,13 +88,13 @@ export default function DashboardPage() {
       <Suspense fallback={<StatsCardsSkeleton />}>
         <DashboardStatsCards />
       </Suspense>
-      <Suspense fallback={<RecentCollectionsSkeleton count={RECENT_COLLECTIONS_LIMIT} />}>
+      <Suspense fallback={<RecentCollectionsSkeleton count={DASHBOARD_COLLECTIONS_LIMIT} />}>
         <RecentCollectionsSection />
       </Suspense>
       <Suspense fallback={<PinnedItemsSkeleton />}>
         <PinnedItemsSection />
       </Suspense>
-      <Suspense fallback={<RecentItemsSkeleton count={RECENT_ITEMS_LIMIT} />}>
+      <Suspense fallback={<RecentItemsSkeleton count={DASHBOARD_RECENT_ITEMS_LIMIT} />}>
         <RecentItemsSection />
       </Suspense>
     </div>

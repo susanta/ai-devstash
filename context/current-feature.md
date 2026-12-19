@@ -1,16 +1,31 @@
-# Current Feature
+# Current Feature: Pagination
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `/items/[type]` and `/collections/[id]` are paginated, 21 items per page (`ITEMS_PER_PAGE = 21`)
+- `/collections` is paginated, 21 collections per page (`COLLECTIONS_PER_PAGE = 21`)
+- Pagination controls at the bottom of each list: numbered page links plus Prev/Next
+- Prev is disabled (greyed out) on the first page, Next on the last page
+- Each page fetches only its own rows from the database (`skip`/`take` plus a count), never the full list
+- Dashboard limits become shared constants: `DASHBOARD_COLLECTIONS_LIMIT = 6`, `DASHBOARD_RECENT_ITEMS_LIMIT = 10`
+- Unit tests for the paged queries and any page-number utilities
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/pagination-spec.md`
+- Current page in the URL (`?page=N`, 1-based) so pages are linkable and survive refresh; missing, invalid or out-of-range values fall back to a valid page (decide during implementation: clamp vs `notFound()`). `searchParams` must be read inside `<Suspense>` (Cache Components), like `params` today
+- Queries to change: `getItemsByType`, `getItemsByCollection` (`src/lib/db/items.ts`) and `getCollections` (`src/lib/db/collections.ts`) currently return everything. Add paged versions that take page/limit and return the rows plus a total count. Keep the stable orderings already used (pinned first then newest + id tie-break; favorites first then name + id)
+- Headers that show totals (`/items/[type]` count, `/collections/[id]` "N items", `/collections` count) must use the total count, not the length of the current page
+- `getCollections(userId)` is also used by the command palette's `getSearchData`, which needs every collection: keep a non-paged path for search
+- `/collections/[id]` groups items by type (`groupItemsByType`); with pagination the grouping applies to the current page's 21 items
+- Dashboard constants currently live in `src/app/dashboard/page.tsx` as `RECENT_COLLECTIONS_LIMIT = 6` / `RECENT_ITEMS_LIMIT = 10`; move them to a shared constants file under the spec's names. Sidebar limits (`FAVORITE_COLLECTIONS_LIMIT`, `RECENT_COLLECTIONS_LIMIT` in `AppSidebar.tsx`) and `PINNED_ITEMS_LIMIT` aren't in the spec and stay as they are
+- shadcn has a `pagination` component (not installed yet); controls should be links so they work with server rendering
+- The spec lists `COLLECTIONS_PER_PAGE` but names only `/items/[type]` and `/collections/[id]`; `/collections` is the only collections listing, so it's included here
+- Out of scope: infinite scroll, page-size picker, paging the command palette's search data
 
 ## History
 
