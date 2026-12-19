@@ -5,11 +5,19 @@ import { z } from "zod";
 import { getSessionUserId } from "@/lib/auth/session";
 import {
   createCollection as createCollectionInDb,
+  deleteCollection as deleteCollectionInDb,
   getCollectionOptions as getCollectionOptionsInDb,
+  updateCollection as updateCollectionInDb,
   type CollectionOption,
   type CollectionSummary,
 } from "@/lib/db/collections";
-import { createCollectionSchema, type CreateCollectionInput } from "@/lib/validations/collections";
+import {
+  createCollectionSchema,
+  updateCollectionSchema,
+  type CreateCollectionInput,
+  type UpdateCollectionData,
+  type UpdateCollectionInput,
+} from "@/lib/validations/collections";
 
 export type CreateCollectionFieldErrors = Partial<Record<keyof CreateCollectionInput, string[]>>;
 
@@ -17,9 +25,20 @@ export type CreateCollectionResult =
   | { success: true; data: CollectionSummary }
   | { success: false; error: string; fieldErrors?: CreateCollectionFieldErrors };
 
+export type UpdateCollectionFieldErrors = Partial<Record<keyof UpdateCollectionInput, string[]>>;
+
+export type UpdateCollectionResult =
+  | { success: true; data: UpdateCollectionData & { id: string } }
+  | { success: false; error: string; fieldErrors?: UpdateCollectionFieldErrors };
+
+export type DeleteCollectionResult = { success: true; data: { id: string } } | { success: false; error: string };
+
 const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const INVALID_INPUT_ERROR = "Please fix the highlighted fields.";
+const NOT_FOUND_ERROR = "This collection no longer exists.";
 const CREATE_COLLECTION_ERROR = "Could not create this collection. Please try again.";
+const UPDATE_COLLECTION_ERROR = "Could not save your changes. Please try again.";
+const DELETE_COLLECTION_ERROR = "Could not delete this collection. Please try again.";
 const LOAD_COLLECTIONS_ERROR = "Could not load your collections.";
 
 export type CollectionOptionsResult =
@@ -59,5 +78,51 @@ export async function createCollection(input: CreateCollectionInput): Promise<Cr
   } catch (error) {
     console.error("Create collection failed", error);
     return { success: false, error: CREATE_COLLECTION_ERROR };
+  }
+}
+
+/** Saves the Edit collection dialog's name and description for one of the user's collections. */
+export async function updateCollection(
+  collectionId: string,
+  input: UpdateCollectionInput,
+): Promise<UpdateCollectionResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof collectionId !== "string" || !collectionId) return { success: false, error: NOT_FOUND_ERROR };
+
+  const parsed = updateCollectionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      success: false,
+      error: INVALID_INPUT_ERROR,
+      fieldErrors: z.flattenError(parsed.error).fieldErrors,
+    };
+  }
+
+  try {
+    const updated = await updateCollectionInDb(userId, collectionId, parsed.data);
+    if (!updated) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: { id: collectionId, ...parsed.data } };
+  } catch (error) {
+    console.error("Update collection failed", error);
+    return { success: false, error: UPDATE_COLLECTION_ERROR };
+  }
+}
+
+/** Deletes one of the user's collections; its items are kept, only their links to it are removed. */
+export async function deleteCollection(collectionId: string): Promise<DeleteCollectionResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof collectionId !== "string" || !collectionId) return { success: false, error: NOT_FOUND_ERROR };
+
+  try {
+    const deleted = await deleteCollectionInDb(userId, collectionId);
+    if (!deleted) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: { id: collectionId } };
+  } catch (error) {
+    console.error("Delete collection failed", error);
+    return { success: false, error: DELETE_COLLECTION_ERROR };
   }
 }

@@ -5,7 +5,7 @@ import { useId, useState, type SubmitEvent, type TransitionStartFunction } from 
 import { toast } from "sonner";
 import { z } from "zod";
 
-import { createCollection, type CreateCollectionFieldErrors } from "@/actions/collections";
+import { createCollection, updateCollection, type CreateCollectionFieldErrors } from "@/actions/collections";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -18,18 +18,33 @@ interface FormValues {
   description: string;
 }
 
-interface NewCollectionFormProps {
-  isPending: boolean;
-  startTransition: TransitionStartFunction;
-  onCreated: () => void;
+/** The collection being edited; the form creates a new collection without one. */
+export interface EditableCollection {
+  id: string;
+  name: string;
+  description: string | null;
 }
 
-/** The New collection dialog's form; it unmounts when the dialog closes, so each opening starts empty. */
-export function NewCollectionForm({ isPending, startTransition, onCreated }: NewCollectionFormProps) {
+interface CollectionFormProps {
+  collection?: EditableCollection;
+  isPending: boolean;
+  startTransition: TransitionStartFunction;
+  onSaved: () => void;
+}
+
+/**
+ * The New / Edit collection dialogs' form; it unmounts when its dialog closes,
+ * so each opening starts from the collection's saved values (or empty).
+ */
+export function CollectionForm({ collection, isPending, startTransition, onSaved }: CollectionFormProps) {
   const router = useRouter();
   const formId = useId();
-  const [values, setValues] = useState<FormValues>({ name: "", description: "" });
+  const [values, setValues] = useState<FormValues>({
+    name: collection?.name ?? "",
+    description: collection?.description ?? "",
+  });
   const [fieldErrors, setFieldErrors] = useState<CreateCollectionFieldErrors>({});
+  const isEditing = Boolean(collection);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -43,14 +58,14 @@ export function NewCollectionForm({ isPending, startTransition, onCreated }: New
     setFieldErrors({});
 
     startTransition(async () => {
-      const result = await createCollection(values);
+      const result = collection ? await updateCollection(collection.id, values) : await createCollection(values);
       if (!result.success) {
         setFieldErrors(result.fieldErrors ?? {});
         toast.error(result.error);
         return;
       }
-      toast.success("Collection created");
-      onCreated();
+      toast.success(isEditing ? "Collection updated" : "Collection created");
+      onSaved();
       router.refresh();
     });
   }
@@ -70,6 +85,9 @@ export function NewCollectionForm({ isPending, startTransition, onCreated }: New
     };
   }
 
+  const submitLabel = isEditing ? "Save changes" : "Create collection";
+  const pendingLabel = isEditing ? "Saving…" : "Creating…";
+
   return (
     <form id={formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
       <Field id={`${formId}-name`} label="Name" errors={fieldErrors.name}>
@@ -82,7 +100,7 @@ export function NewCollectionForm({ isPending, startTransition, onCreated }: New
 
       <DialogFooter>
         <Button type="submit" disabled={isPending}>
-          {isPending ? "Creating…" : "Create collection"}
+          {isPending ? pendingLabel : submitLabel}
         </Button>
       </DialogFooter>
     </form>

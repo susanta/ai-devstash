@@ -167,6 +167,27 @@ export async function createCollection(userId: string, data: CollectionCreate): 
   return { ...collection, itemCount: 0, typeNames: [], dominantType: null };
 }
 
+export type CollectionUpdate = CollectionCreate;
+
+/** Updates one of the user's collections; false if it's missing or not theirs. */
+export async function updateCollection(
+  userId: string,
+  collectionId: string,
+  data: CollectionUpdate,
+): Promise<boolean> {
+  const { count } = await prisma.collection.updateMany({ where: { id: collectionId, userId }, data });
+  return count > 0;
+}
+
+/**
+ * Deletes one of the user's collections; false if it's missing or not theirs.
+ * Only its item links go with it (cascade on `item_collections`); the items stay.
+ */
+export async function deleteCollection(userId: string, collectionId: string): Promise<boolean> {
+  const { count } = await prisma.collection.deleteMany({ where: { id: collectionId, userId } });
+  return count > 0;
+}
+
 export interface CollectionOption {
   id: string;
   name: string;

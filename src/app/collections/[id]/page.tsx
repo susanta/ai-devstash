@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
-import { Folder, Star } from "lucide-react";
+import { Folder } from "lucide-react";
 
+import { CollectionActions } from "@/components/collections/CollectionActions";
 import { CollectionItemGroups, CollectionItemGroupsSkeleton } from "@/components/collections/CollectionItemGroups";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
@@ -32,17 +33,13 @@ async function CollectionContent({ id }: { id: string }) {
       <header className="flex items-start gap-3">
         <CollectionIcon />
         <div className="min-w-0 flex-1 space-y-1">
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
-            <span className="truncate">{collection.name}</span>
-            {collection.isFavorite && (
-              <Star className="size-5 shrink-0 fill-note text-note" aria-label="Favorite" />
-            )}
-          </h1>
+          <h1 className="truncate text-2xl font-semibold tracking-tight">{collection.name}</h1>
           {collection.description && <p className="text-muted-foreground">{collection.description}</p>}
           <p className="text-sm text-muted-foreground">
             {items.length} {items.length === 1 ? "item" : "items"}
           </p>
         </div>
+        <CollectionActions collection={collection} />
       </header>
       <CollectionItemGroups items={items} />
     </>

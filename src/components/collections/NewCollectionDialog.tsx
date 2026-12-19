@@ -3,7 +3,7 @@
 import { FolderPlus } from "lucide-react";
 import { useState, useTransition } from "react";
 
-import { NewCollectionForm } from "@/components/collections/NewCollectionForm";
+import { CollectionForm } from "@/components/collections/CollectionForm";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,11 +35,7 @@ export function NewCollectionDialog({ triggerClassName = "hidden md:inline-flex"
           <DialogTitle>New collection</DialogTitle>
           <DialogDescription>Group related snippets, prompts, notes and more.</DialogDescription>
         </DialogHeader>
-        <NewCollectionForm
-          isPending={isPending}
-          startTransition={startTransition}
-          onCreated={() => setOpen(false)}
-        />
+        <CollectionForm isPending={isPending} startTransition={startTransition} onSaved={() => setOpen(false)} />
       </DialogContent>
     </Dialog>
   );
