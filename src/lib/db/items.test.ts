@@ -23,6 +23,7 @@ import {
   getItemCopyText,
   getItemDetail,
   getItemFile,
+  getItemsByCollection,
   getItemsByType,
   getOwnedItemTypeName,
   updateItem,
@@ -465,5 +466,41 @@ describe("getItemFile", () => {
 
     mocks.prisma.item.findFirst.mockResolvedValue({ fileUrl: null, fileName: "old.pdf" });
     expect(await getItemFile("user-1", "item-1")).toBeNull();
+  });
+});
+describe("getItemsByCollection", () => {
+  it("lists the user's items in the collection, pinned first, without full content", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([]);
+
+    await getItemsByCollection("user-1", "col-1");
+
+    const { where, orderBy, select } = mocks.prisma.item.findMany.mock.calls[0][0];
+    expect(where).toEqual({ userId: "user-1", collections: { some: { collectionId: "col-1" } } });
+    expect(orderBy[0]).toEqual({ isPinned: "desc" });
+    expect(select).not.toHaveProperty("content");
+  });
+
+  it("returns items in the card shape with their previews", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([
+      {
+        id: "item-1",
+        title: "useDebounce hook",
+        description: null,
+        url: null,
+        fileName: null,
+        fileSize: null,
+        isFavorite: false,
+        isPinned: true,
+        createdAt: new Date("2026-02-12T10:00:00.000Z"),
+        updatedAt: new Date("2026-03-01T08:30:00.000Z"),
+        itemType: { name: "snippet" },
+        tags: [{ name: "react" }],
+      },
+    ]);
+    mocks.prisma.$queryRaw.mockResolvedValue([{ id: "item-1", preview: "export function" }]);
+
+    const [item] = await getItemsByCollection("user-1", "col-1");
+
+    expect(item).toMatchObject({ preview: "export function", canCopy: true, typeName: "snippet", tags: ["react"] });
   });
 });

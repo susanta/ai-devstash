@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   prisma: {
-    collection: { findMany: vi.fn(), create: vi.fn(), count: vi.fn() },
+    collection: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), count: vi.fn() },
     $queryRaw: vi.fn(),
   },
 }));
@@ -12,7 +12,9 @@ vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 import {
   areCollectionsOwnedBy,
   createCollection,
+  getCollectionDetail,
   getCollectionOptions,
+  getCollections,
   getCollectionTypeNames,
   getRecentCollections,
   getSidebarCollections,
@@ -171,5 +173,74 @@ describe("areCollectionsOwnedBy", () => {
     mocks.prisma.collection.count.mockResolvedValue(1);
 
     expect(await areCollectionsOwnedBy("user-1", ["col-1", "other-users-col"])).toBe(false);
+  });
+});
+
+describe("getCollections", () => {
+  it("lists only the user's collections, favorites first, then by name", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([]);
+
+    await getCollections("user-1");
+
+    expect(mocks.prisma.collection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1" },
+        orderBy: [{ isFavorite: "desc" }, { name: "asc" }, { id: "asc" }],
+      }),
+    );
+  });
+
+  it("returns summaries with item counts and most-used types", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([collectionRow("col-1", 3, true), collectionRow("col-2", 0)]);
+    mocks.prisma.$queryRaw.mockResolvedValue([{ collectionId: "col-1", typeName: "snippet", count: 3 }]);
+
+    const collections = await getCollections("user-1");
+
+    expect(collections).toEqual([
+      {
+        id: "col-1",
+        name: "Collection col-1",
+        description: null,
+        isFavorite: true,
+        itemCount: 3,
+        typeNames: ["snippet"],
+        dominantType: "snippet",
+      },
+      {
+        id: "col-2",
+        name: "Collection col-2",
+        description: null,
+        isFavorite: false,
+        itemCount: 0,
+        typeNames: [],
+        dominantType: null,
+      },
+    ]);
+  });
+
+  it("skips the type query when the user has no collections", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([]);
+
+    expect(await getCollections("user-1")).toEqual([]);
+    expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("getCollectionDetail", () => {
+  it("only looks up the collection among the user's own", async () => {
+    const collection = { id: "col-1", name: "React Patterns", description: null, isFavorite: false };
+    mocks.prisma.collection.findFirst.mockResolvedValue(collection);
+
+    expect(await getCollectionDetail("user-1", "col-1")).toEqual(collection);
+    expect(mocks.prisma.collection.findFirst).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+      select: { id: true, name: true, description: true, isFavorite: true },
+    });
+  });
+
+  it("returns null when the collection is missing or someone else's", async () => {
+    mocks.prisma.collection.findFirst.mockResolvedValue(null);
+
+    expect(await getCollectionDetail("user-1", "other-users-col")).toBeNull();
   });
 });

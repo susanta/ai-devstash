@@ -1,16 +1,30 @@
-# Current Feature
+# Current Feature: Collection Pages
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `/collections` page (protected, inside `AppShell` via a `src/app/collections/layout.tsx`) lists all of the signed-in user's collections as the existing dashboard collection cards (name, favorite star, description, type icons, item count, type-colored ring)
+- Header with title and collection count; "New collection" button opening the existing `NewCollectionDialog`; empty state when the user has no collections
+- `/collections/[id]` page shows one of the user's collections: header with name, description, favorite star and item count, then its items using the existing item cards (`ItemCard`, `ImageCard` for images) in the existing `ItemGrid`; cards open the item drawer and keep quick copy
+- A collection that is missing or belongs to another user gives `notFound()`; empty state when the collection has no items
+- Suspense skeletons for both pages (reuse the collection card skeleton and `ItemGridSkeleton`) and an `error.tsx` with `retry()` like `/items/[type]`
+- Links: sidebar "View all collections" → `/collections`, sidebar favorite/recent collections → `/collections/[id]`, every collection card (dashboard and `/collections`) → `/collections/[id]` (hrefs already exist, the routes don't)
+- Sign-in: both pages use `getSessionUserId()` and redirect signed-out users to sign-in (`/collections` is already in `PROTECTED_PATH_PREFIXES`)
+- Tests for the new queries; `npm test`, lint and build pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request: "create the /collections page and show the collections. Create the /collections/[id] page to show the items in that collection. Use the existing cards. Link the 'View all collections' in the sidebar to /collections and Recent collections to specific collection and link all collection cards to that specific collection page"
+- Sidebar (`AppSidebar.tsx`) and dashboard `CollectionCard` (`RecentCollections.tsx`) already link to `/collections` and `/collections/${id}`; today they 404. Check the links work once the pages exist and fix any that don't
+- `CollectionCard` is private to `RecentCollections.tsx`: export it (or move it to `src/components/collections/`) so `/collections` reuses it instead of copying it
+- New queries in `src/lib/db/collections.ts`, scoped to the user: all collections as `CollectionSummary` (reuse `collectionSummarySelect`/`toCollectionSummaries`; order favorites first then name, or newest — pick one and note it) and one collection's details; items of a collection as `DashboardItem[]` in `src/lib/db/items.ts` (reuse `dashboardItemSelect`/`toDashboardItems`, pinned first then newest, like `getItemsByType`)
+- Collections can hold mixed types, so the item page uses the grid for everything (images as `ImageCard`, files as `ItemCard` with the file name preview); no file list view here
+- Follow the `/items/[type]` page pattern: params read inside `<Suspense>` (Cache Components), `max-w-6xl` container
+- No migration, no new server actions expected (server components read via Prisma)
+- Not in scope: editing, deleting or favoriting collections, removing items from a collection on its page, "Add item" preselecting the collection, pagination, free-tier limits
 
 ## History
 
