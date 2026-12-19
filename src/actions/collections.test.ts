@@ -3,16 +3,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   createCollection: vi.fn(),
+  updateCollection: vi.fn(),
+  deleteCollection: vi.fn(),
   getCollectionOptions: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/db/collections", () => ({
   createCollection: mocks.createCollection,
+  updateCollection: mocks.updateCollection,
+  deleteCollection: mocks.deleteCollection,
   getCollectionOptions: mocks.getCollectionOptions,
 }));
 
-import { createCollection, getCollectionOptions } from "@/actions/collections";
+import {
+  createCollection,
+  deleteCollection,
+  getCollectionOptions,
+  updateCollection,
+} from "@/actions/collections";
 import type { CollectionSummary } from "@/lib/db/collections";
 
 const CREATED: CollectionSummary = {
@@ -78,6 +87,131 @@ describe("createCollection", () => {
     const result = await createCollection({ name: "React Patterns" });
 
     expect(result).toEqual({ success: false, error: "Could not create this collection. Please try again." });
+  });
+});
+
+describe("updateCollection", () => {
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.updateCollection.mockResolvedValue(true);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    const result = await updateCollection("col-1", { name: "React Patterns" });
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.updateCollection).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    mocks.auth.mockResolvedValue({ user: { id: "user-1" }, error: "RefreshTokenError" });
+
+    const result = await updateCollection("col-1", { name: "React Patterns" });
+
+    expect(result).toEqual({ success: false, error: "You need to be signed in to do that." });
+    expect(mocks.updateCollection).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty collection id", async () => {
+    const result = await updateCollection("", { name: "React Patterns" });
+
+    expect(result).toEqual({ success: false, error: "This collection no longer exists." });
+    expect(mocks.updateCollection).not.toHaveBeenCalled();
+  });
+
+  it("returns field errors for invalid input without touching the database", async () => {
+    const result = await updateCollection("col-1", { name: "" });
+
+    expect(result).toEqual({
+      success: false,
+      error: "Please fix the highlighted fields.",
+      fieldErrors: { name: ["Name is required"] },
+    });
+    expect(mocks.updateCollection).not.toHaveBeenCalled();
+  });
+
+  it("saves validated data for the signed-in user and returns it", async () => {
+    const result = await updateCollection("col-1", { name: " Hooks ", description: "  " });
+
+    expect(mocks.updateCollection).toHaveBeenCalledWith("user-1", "col-1", { name: "Hooks", description: null });
+    expect(result).toEqual({ success: true, data: { id: "col-1", name: "Hooks", description: null } });
+  });
+
+  it("reports a collection that is missing or someone else's", async () => {
+    mocks.updateCollection.mockResolvedValue(false);
+
+    const result = await updateCollection("other-users-col", { name: "Hooks" });
+
+    expect(result).toEqual({ success: false, error: "This collection no longer exists." });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.updateCollection.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await updateCollection("col-1", { name: "Hooks" });
+
+    expect(result).toEqual({ success: false, error: "Could not save your changes. Please try again." });
+  });
+});
+
+describe("deleteCollection", () => {
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.deleteCollection.mockResolvedValue(true);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    expect(await deleteCollection("col-1")).toEqual({
+      success: false,
+      error: "You need to be signed in to do that.",
+    });
+    expect(mocks.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    mocks.auth.mockResolvedValue({ user: { id: "user-1" }, error: "RefreshTokenError" });
+
+    expect(await deleteCollection("col-1")).toEqual({
+      success: false,
+      error: "You need to be signed in to do that.",
+    });
+    expect(mocks.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty collection id", async () => {
+    expect(await deleteCollection("")).toEqual({ success: false, error: "This collection no longer exists." });
+    expect(mocks.deleteCollection).not.toHaveBeenCalled();
+  });
+
+  it("deletes the signed-in user's collection", async () => {
+    const result = await deleteCollection("col-1");
+
+    expect(mocks.deleteCollection).toHaveBeenCalledWith("user-1", "col-1");
+    expect(result).toEqual({ success: true, data: { id: "col-1" } });
+  });
+
+  it("reports a collection that is missing or someone else's", async () => {
+    mocks.deleteCollection.mockResolvedValue(false);
+
+    expect(await deleteCollection("other-users-col")).toEqual({
+      success: false,
+      error: "This collection no longer exists.",
+    });
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.deleteCollection.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(await deleteCollection("col-1")).toEqual({
+      success: false,
+      error: "Could not delete this collection. Please try again.",
+    });
   });
 });
 

@@ -1,16 +1,28 @@
-# Current Feature
+# Current Feature: Collection Actions (Edit, Delete, Favorite)
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `/collections/[id]` header gets Edit, Delete and Favorite buttons
+- Edit opens a modal to change the collection's metadata (name, description), prefilled; validated in the dialog and again in a server action; success toast, modal closes, page/sidebar/dashboard refresh
+- Delete opens a confirmation dialog naming the collection; on confirm the collection is deleted, its items are **not** deleted (only their links to this collection are removed); success toast and redirect to `/collections`
+- Favorite is a star icon button only (shows the current `isFavorite` state, no toggling yet)
+- Collection cards on `/collections` and the dashboard get a 3-dots (`MoreHorizontal`) button opening a dropdown with Edit, Delete and Favorite; Edit/Delete open the same modal/confirmation as the collection page, Favorite does nothing yet
+- Clicking anywhere else on a card still goes to the collection page; the 3-dots button and its menu don't trigger navigation
+- Server actions return `{ success, data, error, fieldErrors }`, checked with `getSessionUserId()`, owner-scoped queries; unit tests for new schema, actions and queries
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Reuse `createCollectionSchema` rules for an `updateCollectionSchema` (trimmed name 1–100, description up to 1,000, blank → null) in `src/lib/validations/collections.ts`
+- New `updateCollection(id, input)` / `deleteCollection(id)` actions in `src/actions/collections.ts`, queries in `src/lib/db/collections.ts`; owner-scoped (`updateMany`/`deleteMany` with `userId`), missing or not owned → "This collection no longer exists."
+- Deleting a collection cascades only `ItemCollection` rows (`onDelete: Cascade` on the join table), so items stay; no migration needed
+- Reuse `NewCollectionForm` fields / `ItemFormField` for the edit modal where possible; reuse shadcn `AlertDialog` like `DeleteItemDialog`; shadcn `dropdown-menu` already installed
+- `CollectionCard` is a server-rendered `<Link>` wrapping the card: the menu must not be nested inside the `<a>` (invalid interactive nesting) — e.g. an overlay link with the menu button positioned above it, or a stretched link pattern
+- Favorite toggling is out of scope (button/menu item only, no action); collection page header shows the star button whether or not it's a favorite
+- Out of scope: removing individual items from a collection, favorite toggling, free-tier limits
 
 ## History
 

@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   prisma: {
-    collection: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn(), count: vi.fn() },
+    collection: {
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      count: vi.fn(),
+      updateMany: vi.fn(),
+      deleteMany: vi.fn(),
+    },
     $queryRaw: vi.fn(),
   },
 }));
@@ -12,12 +19,14 @@ vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
 import {
   areCollectionsOwnedBy,
   createCollection,
+  deleteCollection,
   getCollectionDetail,
   getCollectionOptions,
   getCollections,
   getCollectionTypeNames,
   getRecentCollections,
   getSidebarCollections,
+  updateCollection,
 } from "@/lib/db/collections";
 
 function collectionRow(id: string, itemCount: number, isFavorite = false) {
@@ -242,5 +251,40 @@ describe("getCollectionDetail", () => {
     mocks.prisma.collection.findFirst.mockResolvedValue(null);
 
     expect(await getCollectionDetail("user-1", "other-users-col")).toBeNull();
+  });
+});
+
+describe("updateCollection", () => {
+  const DATA = { name: "Hooks", description: null };
+
+  it("only updates the collection among the user's own", async () => {
+    mocks.prisma.collection.updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await updateCollection("user-1", "col-1", DATA)).toBe(true);
+    expect(mocks.prisma.collection.updateMany).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+      data: DATA,
+    });
+  });
+
+  it("is false when the collection is missing or someone else's", async () => {
+    mocks.prisma.collection.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await updateCollection("user-1", "other-users-col", DATA)).toBe(false);
+  });
+});
+
+describe("deleteCollection", () => {
+  it("only deletes the collection among the user's own, leaving its items alone", async () => {
+    mocks.prisma.collection.deleteMany.mockResolvedValue({ count: 1 });
+
+    expect(await deleteCollection("user-1", "col-1")).toBe(true);
+    expect(mocks.prisma.collection.deleteMany).toHaveBeenCalledWith({ where: { id: "col-1", userId: "user-1" } });
+  });
+
+  it("is false when the collection is missing or someone else's", async () => {
+    mocks.prisma.collection.deleteMany.mockResolvedValue({ count: 0 });
+
+    expect(await deleteCollection("user-1", "other-users-col")).toBe(false);
   });
 });

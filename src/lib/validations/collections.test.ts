@@ -5,6 +5,7 @@ import {
   COLLECTION_DESCRIPTION_MAX_LENGTH,
   COLLECTION_NAME_MAX_LENGTH,
   createCollectionSchema,
+  updateCollectionSchema,
 } from "@/lib/validations/collections";
 
 function errorsOf(input: unknown) {
@@ -39,5 +40,15 @@ describe("createCollectionSchema", () => {
     expect(errorsOf({ name: "Notes", description: "a".repeat(COLLECTION_DESCRIPTION_MAX_LENGTH + 1) })).toEqual({
       description: [`Description must be at most ${COLLECTION_DESCRIPTION_MAX_LENGTH} characters`],
     });
+  });
+});
+
+describe("updateCollectionSchema", () => {
+  it("applies the same rules as creating a collection", () => {
+    expect(updateCollectionSchema.parse({ name: " Hooks ", description: "  " })).toEqual({
+      name: "Hooks",
+      description: null,
+    });
+    expect(updateCollectionSchema.safeParse({ name: "  " }).success).toBe(false);
   });
 });
