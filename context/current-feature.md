@@ -1,16 +1,29 @@
-# Current Feature
+# Current Feature: Favorites Sorting
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- A sort control on `/favorites` (shadcn `select`, already installed) with three options: **Name** (A–Z), **Date** (most recently edited first) and **Type**
+- Sorting happens in the browser, instantly, with no request to the server
+- **Type** is today's view: items grouped under type headings in sidebar type order, pinned first then newest inside each group. It stays the default
+- **Name** and **Date** show the items as one flat list, with no type headings. Each item still uses its own card: `ImageCard` for images, `ItemCard` for the rest, files included
+- Favorite collections follow the same choice: by name for Name and Type, newest first for Date
+- The choice is kept in the URL as `?sort=name|date|type` (Type is the plain URL). It survives a reload, the back button and sharing a link, and a bad value falls back to Type
+- The sort functions live in `src/lib/` (e.g. `src/lib/favorites-sort.ts`) with unit tests: name sort is case-insensitive with a stable tie-break, date sort is newest first, an unknown sort value falls back to the default
+- The control fits at phone width next to the page title (no sideways scrolling), has a visible label or `aria-label`, and works with the keyboard
+- `npm test`, lint and build pass; checked in the browser at desktop and phone width
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec
+- **Paging decision:** sorting in the browser only reorders what the browser has. `/favorites` currently loads 21 items per page, so sorting would only reorder the current page. To sort all favorites, the plan is to load every favorite item at once and drop paging on this page (favorites are a hand-picked subset, so the list should stay small). Other pages keep their paging
+- "Date" means the date the item or collection was last edited (`updatedAt`), the date item cards show. Planned as `createdAt`, switched after the browser check: all demo favorites were created the same day, so the cards' edit dates looked out of order (user chose "Last edited"). Collections get `updatedAt` added to the favorites query
+- Collections have no type of their own, so Type sorts them by name
+- The page is a server component; the sort control and the sorted lists go in a small client component that receives the already-loaded items and collections
+- The current page has no `?page=N` links elsewhere in the app; removing paging changes only `/favorites`
 
 ## History
 

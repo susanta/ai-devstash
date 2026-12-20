@@ -31,6 +31,7 @@ import {
   getItemCopyText,
   getItemDetail,
   getItemFile,
+  FAVORITE_ITEMS_LIMIT,
   getFavoriteItems,
   getItemsByCollection,
   getItemsByType,
@@ -622,19 +623,18 @@ describe("getItemsByCollection", () => {
 });
 
 describe("getFavoriteItems", () => {
-  it("loads one page of the user's favorite items, pinned first, without full content", async () => {
+  it("loads all the user's favorite items, pinned first, without full content, up to the cap", async () => {
     mocks.prisma.item.findMany.mockResolvedValue([]);
-    mocks.prisma.item.count.mockResolvedValue(25);
 
-    const { rows, totalCount } = await getFavoriteItems("user-1", { skip: 21, take: 21 });
+    const items = await getFavoriteItems("user-1");
 
     const { where, orderBy, select, skip, take } = mocks.prisma.item.findMany.mock.calls[0][0];
     expect(where).toEqual({ userId: "user-1", isFavorite: true });
     expect(orderBy[0]).toEqual({ isPinned: "desc" });
     expect(select).not.toHaveProperty("content");
-    expect([skip, take]).toEqual([21, 21]);
-    expect(mocks.prisma.item.count).toHaveBeenCalledWith({ where: { userId: "user-1", isFavorite: true } });
-    expect(rows).toEqual([]);
-    expect(totalCount).toBe(25);
+    expect(skip).toBeUndefined();
+    expect(take).toBe(FAVORITE_ITEMS_LIMIT);
+    expect(mocks.prisma.item.count).not.toHaveBeenCalled();
+    expect(items).toEqual([]);
   });
 });

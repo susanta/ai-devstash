@@ -161,14 +161,20 @@ export const getCollectionsPage = cache(
   },
 );
 
+export interface FavoriteCollection extends CollectionSummary {
+  /** Last edited, for the Date sort on /favorites */
+  updatedAt: Date;
+}
+
 /** All of the user's favorite collections for /favorites, by name. */
-export const getFavoriteCollections = cache(async (userId: string): Promise<CollectionSummary[]> => {
+export const getFavoriteCollections = cache(async (userId: string): Promise<FavoriteCollection[]> => {
   const collections = await prisma.collection.findMany({
     where: { userId, isFavorite: true },
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: collectionSummarySelect,
+    select: { ...collectionSummarySelect, updatedAt: true },
   });
-  return toCollectionSummaries(collections);
+  const summaries = await toCollectionSummaries(collections);
+  return summaries.map((summary, i) => ({ ...summary, updatedAt: collections[i].updatedAt }));
 });
 
 export interface CollectionDetail {

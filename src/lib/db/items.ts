@@ -221,11 +221,22 @@ export const getItemsByCollection = cache(
     getItemsPage({ userId, collections: { some: { collectionId } } }, range),
 );
 
-/** One page of the user's favorite items for /favorites, pinned first, then newest first. */
-export const getFavoriteItems = cache(
-  async (userId: string, range: PageRange): Promise<Paginated<DashboardItem>> =>
-    getItemsPage({ userId, isFavorite: true }, range),
-);
+/** Upper bound on favorite items loaded at once; /favorites sorts them in the browser. */
+export const FAVORITE_ITEMS_LIMIT = 500;
+
+/**
+ * The user's favorite items for /favorites, pinned first, then newest first. Not paged: the page
+ * sorts them in the browser, so it needs all of them (favorites are a hand-picked subset).
+ */
+export const getFavoriteItems = cache(async (userId: string): Promise<DashboardItem[]> => {
+  const items = await prisma.item.findMany({
+    where: { userId, isFavorite: true },
+    orderBy: [{ isPinned: "desc" }, ...newestFirst],
+    take: FAVORITE_ITEMS_LIMIT,
+    select: dashboardItemSelect,
+  });
+  return toDashboardItems(items);
+});
 
 const itemDetailSelect = {
   id: true,
