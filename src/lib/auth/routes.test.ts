@@ -20,14 +20,14 @@ describe("getSafeCallbackUrl", () => {
 });
 
 describe("isProtectedPath", () => {
-  it.each(["/dashboard", "/profile", "/items/snippets", "/collections/abc"])(
+  it.each(["/dashboard", "/profile", "/settings", "/items/snippets", "/collections/abc"])(
     "protects %s",
     (path) => {
       expect(isProtectedPath(path)).toBe(true);
     },
   );
 
-  it.each(["/", "/sign-in", "/dashboards", "/itemsx", "/register"])(
+  it.each(["/", "/sign-in", "/dashboards", "/itemsx", "/settingsx", "/register"])(
     "leaves %s public",
     (path) => {
       expect(isProtectedPath(path)).toBe(false);

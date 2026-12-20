@@ -1,16 +1,27 @@
-# Current Feature
+# Current Feature: Settings Page
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- New `/settings` page inside `AppShell`, protected: signed-out visitors are redirected to sign-in like `/profile`
+- The gear icon at the bottom of the sidebar (next to the user menu) links to `/settings`
+- The account actions move from `/profile` to `/settings`: the Change password section (only for accounts with a password) and the Danger zone with Delete account
+- `/profile` keeps the profile info card and usage stats only
+- Both actions work exactly as today (same server actions, same confirmation dialog, sign-out after success)
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec file
+- The request says "delete account and forgot password"; the profile page has **Change password**, not Forgot password (forgot password is the public `/forgot-password` flow linked from sign-in). Treating this as Change password
+- Gear icon: the display-only `<button aria-label="Settings">` in `src/components/layout/UserMenu.tsx` becomes a `next/link` to `/settings` with the same styling; still hidden when the sidebar is collapsed to icons
+- Protection: add `/settings` to `PROTECTED_PATH_PREFIXES` in `src/lib/auth/routes.ts` (proxy redirect with `callbackUrl`) and check `getSessionUserId()` in the page, like `/profile`; update the `isProtectedPath` tests
+- Reuse `ChangePasswordForm`, `DeleteAccountDialog` and `SectionHeader`; components stay in `src/components/profile/` (moving them isn't needed); `getProfileUser` gives `hasPassword` for the settings page
+- `changePassword` and `deleteAccount` actions in `src/actions/profile.ts` are unchanged; no new server actions expected, so tests are limited to the route helper
+- Layout: `src/app/settings/layout.tsx` with `AppShell`, same `max-w-2xl` column as `/profile`
+- Out of scope: new settings (theme, notifications, editor preferences), a link to Settings in the user dropdown
 
 ## History
 
