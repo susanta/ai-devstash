@@ -1,16 +1,21 @@
-# Current Feature
+# Current Feature: Fix Console Errors
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- No `ERR Canceled: Canceled` Monaco error overlay after opening New item on mobile, closing it and opening the mobile navigation (user's screenshot)
+- No `crypto.getRandomValues()` prerender error from `AppSidebar` on first loads of signed-in pages
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request with a screenshot, no spec
+- `crypto` error: `UserArea` in `AppSidebar` called `auth()` without `await connection()` first (unlike `getCurrentUser`), so Next.js prerendered it and NextAuth's JWT handling hit `crypto.getRandomValues()`; fixed by `await connection()` before `auth()`; first loads of `/dashboard`, `/settings`, `/items/snippets`, `/collections`, `/profile` now clean
+- `Canceled` error: Safari/WebKit only (every iOS browser). Monaco's `BrowserClipboardService` installs a WebKit clipboard workaround: on each `click`/`keydown` on the first editor's container or `document.body` it starts a `clipboard.write` with a pending promise and cancels the previous one; Safari rejects the cancelled write with Monaco's `CancellationError` and Monaco logs it as `console.error("%c  ERR", "color: #f33", err)`, which the Next.js dev overlay shows. Harmless (the workaround serves VS Code extensions in web workers). Not reproducible in plain Chromium; reproduced in Chromium with an iPhone Safari user agent (stack: `of.cancel` from `HTMLBodyElement`)
+- Fix: `src/lib/monaco-console.ts` — `isMonacoCancellationLog(args)` matches only exactly `["%c  ERR", <style>, Error{name: "Canceled", message: "Canceled"}]`; `ignoreMonacoCancellationLogs()` wraps `console.error` once in the browser to drop those and pass everything else through; called from `CodeEditor`'s `beforeMount` (with `defineEditorThemes`). Chosen over `overrideServices` (would mean reimplementing Monaco's clipboard or log service interface, which changes between versions); 8 tests
+- Checked with the iPhone user agent: New item → Close → nav toggle → taps logs nothing and shows no issues badge; a normal `console.error` still logs
 
 ## History
 
