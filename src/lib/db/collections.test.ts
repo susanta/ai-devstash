@@ -343,8 +343,9 @@ describe("deleteCollection", () => {
 });
 
 describe("getFavoriteCollections", () => {
-  it("lists all the user's favorite collections by name with item counts and dominant types", async () => {
-    mocks.prisma.collection.findMany.mockResolvedValue([collectionRow("col-1", 3, true)]);
+  it("lists all the user's favorite collections by name with item counts, dominant types and last edited dates", async () => {
+    const updatedAt = new Date("2026-04-01T00:00:00.000Z");
+    mocks.prisma.collection.findMany.mockResolvedValue([{ ...collectionRow("col-1", 3, true), updatedAt }]);
     mocks.prisma.$queryRaw.mockResolvedValue([{ collectionId: "col-1", typeName: "snippet", count: 3 }]);
 
     const collections = await getFavoriteCollections("user-1");
@@ -356,8 +357,9 @@ describe("getFavoriteCollections", () => {
       }),
     );
     expect(mocks.prisma.collection.findMany.mock.calls[0][0]).not.toHaveProperty("take");
-    expect(collections.map((c) => [c.id, c.isFavorite, c.itemCount, c.dominantType])).toEqual([
-      ["col-1", true, 3, "snippet"],
+    expect(mocks.prisma.collection.findMany.mock.calls[0][0].select).toHaveProperty("updatedAt", true);
+    expect(collections.map((c) => [c.id, c.isFavorite, c.itemCount, c.dominantType, c.updatedAt])).toEqual([
+      ["col-1", true, 3, "snippet", updatedAt],
     ]);
   });
 
