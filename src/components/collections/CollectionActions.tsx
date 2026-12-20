@@ -1,30 +1,26 @@
 "use client";
 
-import { Pencil, Star, Trash2 } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 
+import { setCollectionFavorite } from "@/actions/collections";
 import { DeleteCollectionDialog } from "@/components/collections/DeleteCollectionDialog";
 import { EditCollectionDialog } from "@/components/collections/EditCollectionDialog";
+import { FavoriteToggleButton } from "@/components/shared/FavoriteToggleButton";
 import { Button } from "@/components/ui/button";
 import type { CollectionDetail } from "@/lib/db/collections";
-import { cn } from "@/lib/utils";
 
-/** The collection page header's Favorite (display only for now), Edit and Delete buttons. */
+/** The collection page header's Favorite, Edit and Delete buttons. */
 export function CollectionActions({ collection }: { collection: CollectionDetail }) {
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
   return (
     <div className="flex shrink-0 items-center gap-1">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        disabled
-        aria-pressed={collection.isFavorite}
-        aria-label={collection.isFavorite ? "Favorite" : "Not a favorite"}
-      >
-        <Star className={cn(collection.isFavorite && "fill-note text-note")} />
-      </Button>
+      <FavoriteToggleButton
+        isFavorite={collection.isFavorite}
+        save={(isFavorite) => setCollectionFavorite(collection.id, isFavorite)}
+      />
       <Button variant="ghost" size="icon-sm" aria-label="Edit collection" onClick={() => setEditOpen(true)}>
         <Pencil />
       </Button>

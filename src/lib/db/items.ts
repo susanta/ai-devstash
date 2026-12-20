@@ -390,6 +390,12 @@ export async function deleteItem(userId: string, itemId: string): Promise<Delete
   return { deleted: count > 0, fileKey: count > 0 ? item.fileUrl : null };
 }
 
+/** Sets one of the user's items as a favorite or not; false if it's missing or not theirs. */
+export async function setItemFavorite(userId: string, itemId: string, isFavorite: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { id: itemId, userId }, data: { isFavorite } });
+  return count > 0;
+}
+
 /** Whether any item stores this R2 key, i.e. the upload is no longer a draft. */
 export async function isFileKeyInUse(key: string): Promise<boolean> {
   const count = await prisma.item.count({ where: { fileUrl: key } });

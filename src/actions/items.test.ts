@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   deleteItem: vi.fn(),
   createItem: vi.fn(),
   getItemCopyText: vi.fn(),
+  setItemFavorite: vi.fn(),
   deleteFromR2: vi.fn(),
   areCollectionsOwnedBy: vi.fn(),
 }));
@@ -20,9 +21,17 @@ vi.mock("@/lib/db/items", () => ({
   deleteItem: mocks.deleteItem,
   createItem: mocks.createItem,
   getItemCopyText: mocks.getItemCopyText,
+  setItemFavorite: mocks.setItemFavorite,
 }));
 
-import { createItem, deleteItem, getItemCopyText, updateItem, updateItemFromForm } from "@/actions/items";
+import {
+  createItem,
+  deleteItem,
+  getItemCopyText,
+  setItemFavorite,
+  updateItem,
+  updateItemFromForm,
+} from "@/actions/items";
 import type { CreateItemInput, UpdateItemInput } from "@/lib/validations/items";
 import type { ItemDetail } from "@/types/item";
 
@@ -426,6 +435,71 @@ describe("createItem", () => {
 
       expect(mocks.deleteFromR2).toHaveBeenCalledWith(PNG.key);
       expect(result).toEqual({ success: false, error: "Could not create this item. Please try again." });
+    });
+  });
+});
+
+describe("setItemFavorite", () => {
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.setItemFavorite.mockResolvedValue(true);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    expect(await setItemFavorite("item-1", true)).toEqual({
+      success: false,
+      error: "You need to be signed in to do that.",
+    });
+    expect(mocks.setItemFavorite).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    signInWithRevokedSession();
+
+    expect(await setItemFavorite("item-1", true)).toEqual({
+      success: false,
+      error: "You need to be signed in to do that.",
+    });
+    expect(mocks.setItemFavorite).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty item id without touching the database", async () => {
+    expect(await setItemFavorite("", true)).toEqual({ success: false, error: "This item no longer exists." });
+    expect(mocks.setItemFavorite).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non-boolean favorite state without touching the database", async () => {
+    const result = await setItemFavorite("item-1", "yes" as unknown as boolean);
+
+    expect(result).toEqual({ success: false, error: "Could not update this favorite. Please try again." });
+    expect(mocks.setItemFavorite).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("saves isFavorite = %s for the signed-in user's item", async (isFavorite) => {
+    const result = await setItemFavorite("item-1", isFavorite);
+
+    expect(mocks.setItemFavorite).toHaveBeenCalledWith("user-1", "item-1", isFavorite);
+    expect(result).toEqual({ success: true, data: { id: "item-1", isFavorite } });
+  });
+
+  it("refuses items that are missing or not the user's", async () => {
+    mocks.setItemFavorite.mockResolvedValue(false);
+
+    expect(await setItemFavorite("someone-elses-item", true)).toEqual({
+      success: false,
+      error: "This item no longer exists.",
+    });
+  });
+
+  it("returns a generic error when saving fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.setItemFavorite.mockRejectedValue(new Error("db down"));
+
+    expect(await setItemFavorite("item-1", true)).toEqual({
+      success: false,
+      error: "Could not update this favorite. Please try again.",
     });
   });
 });

@@ -5,7 +5,14 @@ const mocks = vi.hoisted(() => {
   return {
     tx,
     prisma: {
-      item: { findFirst: vi.fn(), findMany: vi.fn(), count: vi.fn(), deleteMany: vi.fn(), create: vi.fn() },
+      item: {
+        findFirst: vi.fn(),
+        findMany: vi.fn(),
+        count: vi.fn(),
+        deleteMany: vi.fn(),
+        create: vi.fn(),
+        updateMany: vi.fn(),
+      },
       itemType: { findFirst: vi.fn() },
       $queryRaw: vi.fn(),
       $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
@@ -28,6 +35,7 @@ import {
   getItemsByType,
   getOwnedItemTypeName,
   getSearchItems,
+  setItemFavorite,
   updateItem,
 } from "@/lib/db/items";
 
@@ -357,6 +365,24 @@ describe("deleteItem", () => {
     mocks.prisma.item.deleteMany.mockRejectedValue(new Error("connection lost"));
 
     await expect(deleteItem("user-1", "item-1")).rejects.toThrow("connection lost");
+  });
+});
+
+describe("setItemFavorite", () => {
+  it("only updates the favorite flag of the user's own item", async () => {
+    mocks.prisma.item.updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await setItemFavorite("user-1", "item-1", true)).toBe(true);
+    expect(mocks.prisma.item.updateMany).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      data: { isFavorite: true },
+    });
+  });
+
+  it("returns false when the item is missing or not the user's", async () => {
+    mocks.prisma.item.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await setItemFavorite("user-1", "someone-elses-item", false)).toBe(false);
   });
 });
 

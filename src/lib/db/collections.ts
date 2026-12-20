@@ -204,6 +204,19 @@ export async function updateCollection(
   return count > 0;
 }
 
+/** Sets one of the user's collections as a favorite or not; false if it's missing or not theirs. */
+export async function setCollectionFavorite(
+  userId: string,
+  collectionId: string,
+  isFavorite: boolean,
+): Promise<boolean> {
+  const { count } = await prisma.collection.updateMany({
+    where: { id: collectionId, userId },
+    data: { isFavorite },
+  });
+  return count > 0;
+}
+
 /**
  * Deletes one of the user's collections; false if it's missing or not theirs.
  * Only its item links go with it (cascade on `item_collections`); the items stay.
