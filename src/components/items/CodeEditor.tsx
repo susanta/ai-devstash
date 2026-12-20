@@ -1,6 +1,6 @@
 "use client";
 
-import Editor, { type OnMount } from "@monaco-editor/react";
+import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
 import { useContext, useState } from "react";
 
 import { EditorCopyButton } from "@/components/items/EditorCopyButton";
@@ -8,6 +8,7 @@ import { EditorPreferencesContext } from "@/components/settings/EditorPreference
 import { Skeleton } from "@/components/ui/skeleton";
 import { DEFAULT_EDITOR_PREFERENCES, getEditorLineHeight } from "@/lib/editor-preferences";
 import { defineEditorThemes, EDITOR_THEME_CONFIGS } from "@/lib/editor-themes";
+import { ignoreMonacoCancellationLogs } from "@/lib/monaco-console";
 import { getMonacoLanguage } from "@/lib/monaco-language";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +29,12 @@ interface CodeEditorProps {
   invalid?: boolean;
   className?: string;
 }
+
+const handleBeforeMount: BeforeMount = (monaco) => {
+  // Monaco's Safari clipboard workaround logs harmless "ERR Canceled" errors on every tap.
+  ignoreMonacoCancellationLogs();
+  defineEditorThemes(monaco);
+};
 
 /** Height before Monaco reports its own, so the editor doesn't jump on load. */
 function estimateHeight(value: string, minHeight: number, lineHeight: number): number {
@@ -97,7 +104,7 @@ export function CodeEditor({
         value={value}
         language={getMonacoLanguage(language)}
         theme={theme.monacoName}
-        beforeMount={defineEditorThemes}
+        beforeMount={handleBeforeMount}
         onMount={handleMount}
         onChange={(next) => onChange?.(next ?? "")}
         loading={<Skeleton className="m-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] bg-white/5" />}

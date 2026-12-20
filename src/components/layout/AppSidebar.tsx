@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import { ArrowRight, Star } from "lucide-react";
 import { auth } from "@/auth";
 import { UserMenu } from "@/components/layout/UserMenu";
@@ -186,6 +187,8 @@ function CollectionsGroupsSkeleton() {
 }
 
 async function UserArea() {
+  // Per-request data: opt out of prerendering before auth() touches crypto (JWT handling).
+  await connection();
   const session = await auth();
   if (!session?.user || session.error) return null;
 
