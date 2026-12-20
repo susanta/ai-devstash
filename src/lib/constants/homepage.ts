@@ -23,9 +23,10 @@ export interface HomeLink {
   href: string;
 }
 
+/** Homepage sections; rooted at `/` so they also work from the auth pages' nav. */
 export const HOME_NAV_LINKS: HomeLink[] = [
-  { label: "Features", href: "#features" },
-  { label: "Pricing", href: "#pricing" },
+  { label: "Features", href: "/#features" },
+  { label: "Pricing", href: "/#pricing" },
 ];
 
 /** Generic stand-ins for the tools developers scatter knowledge across (not their real logos). */

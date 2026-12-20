@@ -1,16 +1,28 @@
-# Current Feature
+# Current Feature: Homepage Nav on Sign In and Register
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `/sign-in` and `/register` show the same fixed top nav as the homepage (`HomeNav`: logo, Features/Pricing links, mobile menu below `sm`, same blur/opacity behaviour)
+- Features and Pricing links work from these pages (go to `/#features` and `/#pricing` on the homepage instead of in-page anchors)
+- Nav actions make sense on each page: Sign In and Get Started (signed-in visitors are already redirected away by the proxy); the mobile menu keeps working
+- The plain "DevStash" text link above the auth card is removed (the nav logo replaces it) and the card isn't hidden behind the fixed nav at any width
+- No horizontal overflow at 360px; desktop at 1440px looks consistent with the homepage
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec
+- Current state: `src/app/(auth)/layout.tsx` wraps sign-in, register, forgot-password, reset-password and verify-email in a centered `<main>` with a "DevStash" text link; the request names only sign-in and register, so the other three auth pages keep their current layout unless decided otherwise (could move the nav into the shared layout instead)
+- Homepage nav pieces to reuse: `HomeNav` (client, takes `actions`), `NavActions`/`NavActionsFallback` (server, reads the session inside `<Suspense>`), `HomeMobileMenu`, `Logo`, `HOME_NAV_LINKS` in `src/lib/constants/homepage.ts` (currently `#features`/`#pricing`, which only work on `/`)
+- Root layout has smooth anchor scrolling, so `/#pricing` from another page should land on the section
+- Open questions weren't answered, so defaults were taken: the nav goes in the shared `(auth)` layout, so forgot-password, reset-password and verify-email get it too (one layout, consistent branding); both nav actions stay as on the homepage, including the one pointing at the current page
+- Done: `src/app/(auth)/layout.tsx` renders `HomeNav` with `NavActions` in `<Suspense>` (same as `/`), the "DevStash" text link removed, `main` gets `pt-22` (64px nav + 24px) so content never sits under the fixed nav; `HOME_NAV_LINKS` now `/#features`/`/#pricing` (also used by the footer and mobile menu; on `/` they stay same-page smooth scrolls)
+- No actions or utilities changed, so no new tests (473)
+- Checked in the browser signed out: `/sign-in`, `/register`, `/forgot-password`, `/verify-email` at 360px and 1440px (no horizontal overflow, content below the nav, 360px shows Get Started + menu), 360×480 register starts below the nav, Pricing from `/sign-in` and menu → Features from `/register` land on the homepage sections, homepage Pricing still scrolls in place, no console errors
+- Tests, lint and build pass
 
 ## History
 
