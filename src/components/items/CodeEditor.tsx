@@ -1,17 +1,18 @@
 "use client";
 
-import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
-import { useState } from "react";
+import Editor, { type OnMount } from "@monaco-editor/react";
+import { useContext, useState } from "react";
 
 import { EditorCopyButton } from "@/components/items/EditorCopyButton";
+import { EditorPreferencesContext } from "@/components/settings/EditorPreferencesProvider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DEFAULT_EDITOR_PREFERENCES, getEditorLineHeight } from "@/lib/editor-preferences";
+import { defineEditorThemes, EDITOR_THEME_CONFIGS } from "@/lib/editor-themes";
 import { getMonacoLanguage } from "@/lib/monaco-language";
 import { cn } from "@/lib/utils";
 
-const THEME_NAME = "devstash-dark";
 const MAX_HEIGHT = 400;
 const EDIT_MIN_HEIGHT = 160;
-const LINE_HEIGHT = 20;
 const PADDING = 12;
 
 interface CodeEditorProps {
@@ -28,27 +29,10 @@ interface CodeEditorProps {
   className?: string;
 }
 
-const defineTheme: BeforeMount = (monaco) => {
-  monaco.editor.defineTheme(THEME_NAME, {
-    base: "vs-dark",
-    inherit: true,
-    rules: [],
-    colors: {
-      "editor.background": "#1e1e1e",
-      "editor.lineHighlightBackground": "#ffffff08",
-      "editorLineNumber.foreground": "#525252",
-      "editorLineNumber.activeForeground": "#a3a3a3",
-      "scrollbarSlider.background": "#ffffff1a",
-      "scrollbarSlider.hoverBackground": "#ffffff2e",
-      "scrollbarSlider.activeBackground": "#ffffff40",
-    },
-  });
-};
-
 /** Height before Monaco reports its own, so the editor doesn't jump on load. */
-function estimateHeight(value: string, minHeight: number): number {
+function estimateHeight(value: string, minHeight: number, lineHeight: number): number {
   const lines = value.split("\n").length;
-  return Math.min(Math.max(lines * LINE_HEIGHT + PADDING * 2, minHeight), MAX_HEIGHT);
+  return Math.min(Math.max(lines * lineHeight + PADDING * 2, minHeight), MAX_HEIGHT);
 }
 
 function WindowDots() {
@@ -72,9 +56,13 @@ export function CodeEditor({
   invalid = false,
   className,
 }: CodeEditorProps) {
+  // Falls back to the defaults outside the app shell's provider.
+  const preferences = useContext(EditorPreferencesContext)?.preferences ?? DEFAULT_EDITOR_PREFERENCES;
+  const theme = EDITOR_THEME_CONFIGS[preferences.theme];
+  const lineHeight = getEditorLineHeight(preferences.fontSize);
   const isDisplay = !onChange;
   const minHeight = isDisplay ? 0 : EDIT_MIN_HEIGHT;
-  const [height, setHeight] = useState(() => estimateHeight(value, minHeight));
+  const [height, setHeight] = useState(() => estimateHeight(value, minHeight, lineHeight));
 
   const handleMount: OnMount = (editor) => {
     const resize = () =>
@@ -86,12 +74,18 @@ export function CodeEditor({
   return (
     <div
       className={cn(
-        "overflow-hidden rounded-lg border bg-[#1e1e1e]",
+        "overflow-hidden rounded-lg border",
+        theme.bodyClassName,
         invalid && "border-destructive ring-3 ring-destructive/20",
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#2d2d2d] px-3 py-2">
+      <div
+        className={cn(
+          "flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2",
+          theme.headerClassName,
+        )}
+      >
         <WindowDots />
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs text-neutral-400">{language?.trim() || "text"}</span>
@@ -102,8 +96,8 @@ export function CodeEditor({
         height={height}
         value={value}
         language={getMonacoLanguage(language)}
-        theme={THEME_NAME}
-        beforeMount={defineTheme}
+        theme={theme.monacoName}
+        beforeMount={defineEditorThemes}
         onMount={handleMount}
         onChange={(next) => onChange?.(next ?? "")}
         loading={<Skeleton className="m-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] bg-white/5" />}
@@ -111,13 +105,13 @@ export function CodeEditor({
           readOnly: isDisplay || readOnly,
           domReadOnly: isDisplay || readOnly,
           ariaLabel,
-          fontSize: 12,
-          lineHeight: LINE_HEIGHT,
+          fontSize: preferences.fontSize,
+          lineHeight,
           fontFamily: "var(--font-geist-mono), ui-monospace, monospace",
           padding: { top: PADDING, bottom: PADDING },
-          minimap: { enabled: false },
+          minimap: { enabled: preferences.minimap },
           scrollBeyondLastLine: false,
-          wordWrap: "off",
+          wordWrap: preferences.wordWrap ? "on" : "off",
           lineNumbers: isDisplay ? "off" : "on",
           folding: !isDisplay,
           renderLineHighlight: isDisplay ? "none" : "line",
@@ -125,7 +119,8 @@ export function CodeEditor({
           hideCursorInOverviewRuler: true,
           contextmenu: !isDisplay,
           automaticLayout: true,
-          tabSize: 2,
+          tabSize: preferences.tabSize,
+          detectIndentation: false,
           scrollbar: {
             verticalScrollbarSize: 8,
             horizontalScrollbarSize: 8,

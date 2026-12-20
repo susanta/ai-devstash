@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { cache } from "react";
 import { getSessionUserId } from "@/lib/auth/session";
+import { parseEditorPreferences, type EditorPreferences } from "@/lib/editor-preferences";
 import { prisma } from "@/lib/prisma";
 
 /** The seeded demo account, which can't be deleted. */
@@ -30,6 +31,27 @@ export const getUserIsPro = cache(async (userId: string) => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { isPro: true } });
   return user?.isPro ?? false;
 });
+
+/** The user's editor preferences, with defaults for a missing user, null column or invalid fields. */
+export async function getEditorPreferences(userId: string): Promise<EditorPreferences> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { editorPreferences: true },
+  });
+  return parseEditorPreferences(user?.editorPreferences);
+}
+
+/** Saves the whole preferences object; returns false when the user no longer exists. */
+export async function updateEditorPreferences(
+  userId: string,
+  preferences: EditorPreferences,
+): Promise<boolean> {
+  const { count } = await prisma.user.updateMany({
+    where: { id: userId },
+    data: { editorPreferences: { ...preferences } },
+  });
+  return count > 0;
+}
 
 /** The signed-in user (null when signed out or the session was revoked). */
 export const getCurrentUser = cache(async () => {
