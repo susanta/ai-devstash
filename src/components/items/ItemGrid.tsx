@@ -3,7 +3,8 @@ import { ItemCard, ItemCardSkeleton } from "@/components/items/ItemCard";
 import type { DashboardItem } from "@/lib/db/items";
 
 // 1 column on mobile, 2 from md, 3 from xl (at lg the sidebar leaves cards too narrow).
-const GRID_CLASSES = "grid gap-4 md:grid-cols-2 xl:grid-cols-3";
+// Explicit grid-cols-1 (minmax(0, 1fr)) so a long code preview line can't widen the column.
+const GRID_CLASSES = "grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3";
 
 interface ItemGridProps {
   items: DashboardItem[];

@@ -31,14 +31,17 @@ export function ItemCardHeader({ item, showPin = true }: ItemCardHeaderProps) {
   );
 }
 
-/** Monospace preview of the item's content, URL or file name, faded out at the bottom. */
+/**
+ * Monospace preview of the item's content, URL or file name, faded out at the bottom.
+ * Lines wrap on small screens so they aren't cut off; from md they stay unwrapped like code.
+ */
 export function ItemPreview({ preview, className }: { preview: string | null; className?: string }) {
   if (!preview) return null;
 
   return (
     <pre
       className={cn(
-        "relative max-h-32 overflow-hidden rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed after:absolute after:inset-x-0 after:bottom-0 after:h-10 after:bg-linear-to-t after:from-background",
+        "relative max-h-32 overflow-hidden rounded-lg border bg-background p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-break-word md:whitespace-pre md:wrap-normal after:absolute after:inset-x-0 after:bottom-0 after:h-10 after:bg-linear-to-t after:from-background",
         className,
       )}
     >

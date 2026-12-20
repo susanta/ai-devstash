@@ -31,7 +31,7 @@ export function SearchTrigger() {
       type="button"
       onClick={openPalette}
       aria-keyshortcuts={isApple ? "Meta+K" : "Control+K"}
-      className="relative mx-auto flex h-9 w-full max-w-md items-center rounded-lg border border-input bg-transparent pr-12 pl-8 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+      className="relative mx-auto flex h-9 w-full max-w-md min-w-0 items-center rounded-lg border border-input bg-transparent pr-12 pl-8 text-left text-sm text-muted-foreground transition-colors outline-none hover:bg-input/30 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
     >
       <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
       <span className="truncate">Search items and collections...</span>

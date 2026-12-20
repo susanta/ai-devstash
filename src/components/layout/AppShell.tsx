@@ -17,7 +17,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             <TopBar />
             <div className="flex flex-1">
               <AppSidebar />
-              <SidebarInset className="p-8">{children}</SidebarInset>
+              {/* min-w-0 keeps wide content (code previews) from stretching the page past the viewport. */}
+            <SidebarInset className="min-w-0 p-4 sm:p-6 lg:p-8">{children}</SidebarInset>
             </div>
           </CommandPaletteProvider>
         </ItemDrawerProvider>

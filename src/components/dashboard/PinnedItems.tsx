@@ -30,7 +30,7 @@ export function PinnedItems({ items }: PinnedItemsProps) {
   return (
     <section>
       <SectionHeader title="Pinned" icon={Pin} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {items.map((item) => (
           <PinnedItemCard key={item.id} item={item} />
         ))}
@@ -43,7 +43,7 @@ export function PinnedItemsSkeleton() {
   return (
     <section>
       <SectionHeader title="Pinned" icon={Pin} />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {Array.from({ length: 2 }, (_, i) => (
           <Card key={i} className="px-4">
             <div className="flex items-start gap-3">
