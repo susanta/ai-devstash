@@ -96,14 +96,32 @@ function TypesGroup() {
   );
 }
 
+interface ViewAllMenuItemProps {
+  href: string;
+  label: string;
+}
+
+function ViewAllMenuItem({ href, label }: ViewAllMenuItemProps) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton tooltip={label} render={<Link href={href} />} className="text-muted-foreground">
+        <ArrowRight />
+        <span>{label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
+  );
+}
+
 interface CollectionsGroupProps {
   label: string;
   collections: CollectionSummary[];
   favorite?: boolean;
+  /** Link at the end of the group; a group with one stays visible when it has no collections. */
+  viewAll?: ViewAllMenuItemProps;
 }
 
-function CollectionsGroup({ label, collections, favorite }: CollectionsGroupProps) {
-  if (collections.length === 0) return null;
+function CollectionsGroup({ label, collections, favorite, viewAll }: CollectionsGroupProps) {
+  if (collections.length === 0 && !viewAll) return null;
 
   return (
     <SidebarGroup>
@@ -135,6 +153,7 @@ function CollectionsGroup({ label, collections, favorite }: CollectionsGroupProp
               <SidebarMenuBadge>{collection.itemCount}</SidebarMenuBadge>
             </SidebarMenuItem>
           ))}
+          {viewAll && <ViewAllMenuItem {...viewAll} />}
         </SidebarMenu>
       </SidebarGroupContent>
     </SidebarGroup>
@@ -145,16 +164,7 @@ function ViewAllCollectionsLink() {
   return (
     <SidebarGroup className="pt-0">
       <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton
-            tooltip="View all collections"
-            render={<Link href="/collections" />}
-            className="text-muted-foreground"
-          >
-            <ArrowRight />
-            <span>View all collections</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
+        <ViewAllMenuItem href="/collections" label="View all collections" />
       </SidebarMenu>
     </SidebarGroup>
   );
@@ -168,7 +178,12 @@ async function CollectionsGroups() {
 
   return (
     <>
-      <CollectionsGroup label="Favorites" collections={favorites} favorite />
+      <CollectionsGroup
+        label="Favorites"
+        collections={favorites}
+        favorite
+        viewAll={{ href: "/favorites", label: "View all favorites" }}
+      />
       <CollectionsGroup label="Recent Collections" collections={recents} />
       <ViewAllCollectionsLink />
     </>

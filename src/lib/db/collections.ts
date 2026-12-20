@@ -161,6 +161,16 @@ export const getCollectionsPage = cache(
   },
 );
 
+/** All of the user's favorite collections for /favorites, by name. */
+export const getFavoriteCollections = cache(async (userId: string): Promise<CollectionSummary[]> => {
+  const collections = await prisma.collection.findMany({
+    where: { userId, isFavorite: true },
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+    select: collectionSummarySelect,
+  });
+  return toCollectionSummaries(collections);
+});
+
 export interface CollectionDetail {
   id: string;
   name: string;

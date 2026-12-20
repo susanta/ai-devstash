@@ -221,6 +221,12 @@ export const getItemsByCollection = cache(
     getItemsPage({ userId, collections: { some: { collectionId } } }, range),
 );
 
+/** One page of the user's favorite items for /favorites, pinned first, then newest first. */
+export const getFavoriteItems = cache(
+  async (userId: string, range: PageRange): Promise<Paginated<DashboardItem>> =>
+    getItemsPage({ userId, isFavorite: true }, range),
+);
+
 const itemDetailSelect = {
   id: true,
   title: true,

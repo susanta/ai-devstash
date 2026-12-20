@@ -11,7 +11,7 @@ export const PASSWORD_RESET_SUCCESS_PARAM = "reset";
 export const AUTH_ROUTES = [SIGN_IN_PATH, REGISTER_PATH];
 
 /** Route prefixes that require a valid session. Everything else is public. */
-export const PROTECTED_PATH_PREFIXES = ["/dashboard", "/profile", "/settings", "/items", "/collections"];
+export const PROTECTED_PATH_PREFIXES = ["/dashboard", "/profile", "/settings", "/favorites", "/items", "/collections"];
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PATH_PREFIXES.some(

@@ -31,6 +31,7 @@ import {
   getItemCopyText,
   getItemDetail,
   getItemFile,
+  getFavoriteItems,
   getItemsByCollection,
   getItemsByType,
   getOwnedItemTypeName,
@@ -617,5 +618,23 @@ describe("getItemsByCollection", () => {
     } = await getItemsByCollection("user-1", "col-1", RANGE);
 
     expect(item).toMatchObject({ preview: "export function", canCopy: true, typeName: "snippet", tags: ["react"] });
+  });
+});
+
+describe("getFavoriteItems", () => {
+  it("loads one page of the user's favorite items, pinned first, without full content", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([]);
+    mocks.prisma.item.count.mockResolvedValue(25);
+
+    const { rows, totalCount } = await getFavoriteItems("user-1", { skip: 21, take: 21 });
+
+    const { where, orderBy, select, skip, take } = mocks.prisma.item.findMany.mock.calls[0][0];
+    expect(where).toEqual({ userId: "user-1", isFavorite: true });
+    expect(orderBy[0]).toEqual({ isPinned: "desc" });
+    expect(select).not.toHaveProperty("content");
+    expect([skip, take]).toEqual([21, 21]);
+    expect(mocks.prisma.item.count).toHaveBeenCalledWith({ where: { userId: "user-1", isFavorite: true } });
+    expect(rows).toEqual([]);
+    expect(totalCount).toBe(25);
   });
 });

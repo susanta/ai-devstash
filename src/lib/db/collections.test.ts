@@ -25,6 +25,7 @@ import {
   getCollections,
   getCollectionsPage,
   getCollectionTypeNames,
+  getFavoriteCollections,
   getRecentCollections,
   getSidebarCollections,
   setCollectionFavorite,
@@ -338,5 +339,32 @@ describe("deleteCollection", () => {
     mocks.prisma.collection.deleteMany.mockResolvedValue({ count: 0 });
 
     expect(await deleteCollection("user-1", "other-users-col")).toBe(false);
+  });
+});
+
+describe("getFavoriteCollections", () => {
+  it("lists all the user's favorite collections by name with item counts and dominant types", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([collectionRow("col-1", 3, true)]);
+    mocks.prisma.$queryRaw.mockResolvedValue([{ collectionId: "col-1", typeName: "snippet", count: 3 }]);
+
+    const collections = await getFavoriteCollections("user-1");
+
+    expect(mocks.prisma.collection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { userId: "user-1", isFavorite: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+      }),
+    );
+    expect(mocks.prisma.collection.findMany.mock.calls[0][0]).not.toHaveProperty("take");
+    expect(collections.map((c) => [c.id, c.isFavorite, c.itemCount, c.dominantType])).toEqual([
+      ["col-1", true, 3, "snippet"],
+    ]);
+  });
+
+  it("skips the type lookup when there are no favorite collections", async () => {
+    mocks.prisma.collection.findMany.mockResolvedValue([]);
+
+    expect(await getFavoriteCollections("user-1")).toEqual([]);
+    expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
   });
 });
