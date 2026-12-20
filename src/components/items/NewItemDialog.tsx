@@ -33,7 +33,7 @@ export function NewItemDialog({ defaultType = "snippet", triggerLabel }: NewItem
         <Plus />
         {triggerLabel ? <span>{triggerLabel}</span> : <span className="hidden sm:inline">New item</span>}
       </DialogTrigger>
-      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-lg">
+      <DialogContent className="flex max-h-[90vh] flex-col sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>New item</DialogTitle>
           <DialogDescription>Save a snippet, prompt, command, note, link, file or image.</DialogDescription>

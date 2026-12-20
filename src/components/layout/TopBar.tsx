@@ -26,7 +26,7 @@ export function TopBar() {
       <SearchTrigger />
 
       <div className="flex items-center gap-2">
-        {/* Icon-only below md, where "New collection" is hidden, so the bar still fits a phone. */}
+        {/* Favorites and New collection are icon-only below md so the bar still fits a phone. */}
         <Link
           href="/favorites"
           aria-label="Favorites"
@@ -35,7 +35,7 @@ export function TopBar() {
           <Star />
           <span className="hidden md:inline">Favorites</span>
         </Link>
-        <NewCollectionDialog />
+        <NewCollectionDialog compact />
         <NewItemDialog />
       </div>
     </header>

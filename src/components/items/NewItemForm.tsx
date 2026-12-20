@@ -100,7 +100,7 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
 
   return (
     <form id={formId} onSubmit={handleSubmit} noValidate className="flex min-h-0 flex-col gap-4">
-      <div className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4">
+      <div className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4 [scrollbar-gutter:stable]">
         <ItemTypePicker
           labelId={`${formId}-type`}
           value={typeName}

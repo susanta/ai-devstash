@@ -42,15 +42,10 @@ const CODE_LINES: Token[][] = [
   ],
   [],
   ["  ", ["useEffect", "function"], "(() => {"],
-  [
-    "    ",
-    ["const", "keyword"],
-    " id = ",
-    ["setTimeout", "function"],
-    "(() => ",
-    ["setDebounced", "function"],
-    "(value), delay);",
-  ],
+  ["    ", ["const", "keyword"], " id = ", ["setTimeout", "function"], "("],
+  ["      () => ", ["setDebounced", "function"], "(value),"],
+  ["      delay,"],
+  ["    );"],
   [
     "    ",
     ["return", "keyword"],
@@ -63,6 +58,28 @@ const CODE_LINES: Token[][] = [
   ["  ", ["return", "keyword"], " debounced;"],
   ["}"],
 ];
+
+/**
+ * Wrapped lines get a hanging indent 2ch past their own indentation (static classes, keyed by
+ * leading spaces, so Tailwind can see them); the indentation itself comes from the padding.
+ */
+const INDENT_CLASSES: Record<number, string> = {
+  0: "pl-[2ch]",
+  2: "pl-[4ch]",
+  4: "pl-[6ch]",
+  6: "pl-[8ch]",
+};
+
+/** Splits a line's leading spaces off its first token so they can become padding. */
+function splitIndent(tokens: Token[]): { indent: number; tokens: Token[] } {
+  const [first, ...rest] = tokens;
+  if (typeof first !== "string") return { indent: 0, tokens };
+  const trimmed = first.trimStart();
+  return {
+    indent: first.length - trimmed.length,
+    tokens: trimmed ? [trimmed, ...rest] : rest,
+  };
+}
 
 /** Stagger for the AI tags as the editor fades in (static classes so Tailwind can see them). */
 const TAG_DELAYS = [
@@ -123,21 +140,30 @@ function EditorMockup() {
           useDebounce.ts
         </span>
       </div>
-      <pre className="scrollbar-editor overflow-x-auto p-5 font-mono text-xs leading-relaxed text-neutral-200 sm:text-sm">
+      <pre className="p-4 font-mono text-[11px] leading-relaxed text-neutral-200 sm:p-5 sm:text-sm">
         <code>
-          {CODE_LINES.map((tokens, line) => (
-            <span key={line} className="block min-h-[1lh] whitespace-pre">
-              {tokens.map((token, i) =>
-                typeof token === "string" ? (
-                  token
-                ) : (
-                  <span key={i} className={TOKEN_CLASSES[token[1]]}>
-                    {token[0]}
-                  </span>
-                ),
-              )}
-            </span>
-          ))}
+          {CODE_LINES.map((line, index) => {
+            const { indent, tokens } = splitIndent(line);
+            return (
+              <span
+                key={index}
+                className={cn(
+                  "block min-h-[1lh] -indent-[2ch] break-words whitespace-pre-wrap",
+                  INDENT_CLASSES[indent],
+                )}
+              >
+                {tokens.map((token, i) =>
+                  typeof token === "string" ? (
+                    token
+                  ) : (
+                    <span key={i} className={TOKEN_CLASSES[token[1]]}>
+                      {token[0]}
+                    </span>
+                  ),
+                )}
+              </span>
+            );
+          })}
         </code>
       </pre>
       <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-5 py-4">

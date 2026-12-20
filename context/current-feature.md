@@ -1,14 +1,27 @@
 # Current Feature
 
+# Fix: UI Review Issues (2, 6, 7, 8)
+
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- (2) Homepage: Features and Pricing reachable below 640px via a menu button in the nav
+- (6) Top bar: "New collection" reachable on phones (icon-only below `md`, like Favorites)
+- (7) New item dialog: no layout shift between types (stable scrollbar gutter, wider dialog, type picker as an even grid instead of a 5 + 2 wrap)
+- (8) Homepage AI code sample: lines wrap with a hanging indent instead of being clipped / touching the edge
 
 ## Notes
+
+- From the UI reviewer's report (2026-12-20); other findings not in scope
+- (2) `HomeMobileMenu` (shadcn dropdown, `sm:hidden`) rendered by `NavActions`; signed out it also holds Sign In, whose button is hidden below `sm` (otherwise the menu button overflowed at 360px)
+- (6) `NewCollectionDialog` gains `compact` (text hidden below `md`, `aria-label`); default trigger now always visible, so `/collections` no longer passes `triggerClassName=""`
+- (7) `NewItemDialog` `sm:max-w-xl`, form scroll area `[scrollbar-gutter:stable]`, `ItemTypePicker` grid (4 cols, 7 from `sm`) with icon-over-label tiles
+- (8) `AiSection` code wraps (`whitespace-pre-wrap`); `splitIndent` turns leading spaces into padding (`INDENT_CLASSES`) so wrapped lines hang 2ch under their own line; `setTimeout` line split Prettier-style so nothing wraps at desktop; `text-[11px]` below `sm`
+- Checked in the browser: homepage 360/639/640px signed in and out (menu → Pricing scrolls, menu → Sign In navigates, no overflow); code sample 360/1440px; dashboard top bar 360/767/768px, New collection dialog opens from the icon; New item dialog all 7 types at 1440/360px keep the same field width, picker 1 row / 4 + 3
+- No actions or utilities changed, so no new tests (473); tests, lint and build pass
 
 <!-- Additional context, constraints, or details from spec -->
 

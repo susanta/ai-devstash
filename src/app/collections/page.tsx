@@ -48,7 +48,7 @@ async function CollectionsContent({ page }: { page: number }) {
             {totalCount} {totalCount === 1 ? "collection" : "collections"}
           </p>
         </div>
-        <NewCollectionDialog triggerClassName="" />
+        <NewCollectionDialog />
       </CollectionsHeader>
       {collections.length === 0 ? (
         <p className="text-muted-foreground">No collections yet. Create one to group related items.</p>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { HomeMobileMenu } from "@/components/home/HomeMobileMenu";
 import { GRADIENT_BUTTON } from "@/components/home/styles";
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -12,7 +13,10 @@ import { cn } from "@/lib/utils";
 
 const PRIMARY = cn(buttonVariants({ size: "lg" }), GRADIENT_BUTTON);
 
-/** Nav links for the visitor: Dashboard when signed in, otherwise Sign In and Get Started. */
+/**
+ * Nav links for the visitor: Dashboard when signed in, otherwise Sign In and Get Started.
+ * Below `sm` the menu button holds the section links (and Sign In, to keep the bar on one line).
+ */
 export async function NavActions() {
   // Reading the session needs the request; without this, prerendering trips over auth's crypto.
   await connection();
@@ -20,9 +24,12 @@ export async function NavActions() {
 
   if (userId) {
     return (
-      <Link href={DEFAULT_SIGNED_IN_PATH} className={PRIMARY}>
-        Dashboard
-      </Link>
+      <>
+        <Link href={DEFAULT_SIGNED_IN_PATH} className={PRIMARY}>
+          Dashboard
+        </Link>
+        <HomeMobileMenu />
+      </>
     );
   }
 
@@ -30,13 +37,17 @@ export async function NavActions() {
     <>
       <Link
         href={SIGN_IN_PATH}
-        className={buttonVariants({ variant: "ghost", size: "lg" })}
+        className={cn(
+          buttonVariants({ variant: "ghost", size: "lg" }),
+          "hidden sm:inline-flex",
+        )}
       >
         Sign In
       </Link>
       <Link href={REGISTER_PATH} className={PRIMARY}>
         Get Started
       </Link>
+      <HomeMobileMenu signInHref={SIGN_IN_PATH} />
     </>
   );
 }
