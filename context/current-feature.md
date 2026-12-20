@@ -1,16 +1,30 @@
-# Current Feature
+# Current Feature: Homepage
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Real public homepage at `/` (`src/app/page.tsx`) built from the `prototypes/homepage/` mockup: same sections, copy and animations
+- Server components by default; client components only for `HomeNav` (opaque past 16px scroll), `ChaosIcons` (rAF drift, bounce, rotate/scale pulse, cursor repel, paused off screen, in bounds on resize, still under reduced motion), `PricingSection` billing toggle (shadcn `Switch`, $8/month ↔ $72/year, "$6/month, billed yearly") and `Reveal` (fade-in on scroll, visible without JS / with reduced motion)
+- One component per section in `src/components/home/`: `HomeNav`, `HeroSection` (`ChaosPanel`, arrow, `DashboardPreview`), `FeaturesSection`, `AiSection`, `PricingSection`, `CtaSection`, `HomeFooter`; `page.tsx` only composes them and sets `metadata`
+- Tailwind + shadcn (`Button`, `Badge`, `Card`, `Switch`), no ported CSS file, no inline styles; custom keyframes in `globals.css` only where Tailwind has none
+- App type colors and `ITEM_TYPE_ICONS`/`ITEM_TYPE_*_COLORS` from `src/lib/constants/item-types.ts` (not the mockup palette); Lucide icons; `Layers` logo like `TopBar`
+- DRY: typed constant arrays for features, AI checklist, plans, footer links, chaos icons, preview cards, AI tags; shared `SectionHeader`, `Logo`, `PricingCard`; prices from `PRO_PRICE_MONTHLY = 8` / `PRO_PRICE_YEARLY = 72` with "Save 25%" and per-month computed; animation math in a pure helper
+- Links via `next/link` and route constants: logo → `/`, Features/Pricing → `#features`/`#pricing`, Sign In → `SIGN_IN_PATH`, Get Started / Get Started Free / Start for free / Upgrade to Pro → `REGISTER_PATH`, See Features → `#features`; signed in → nav shows "Dashboard" (`DEFAULT_SIGNED_IN_PATH`)
+- Footer drops links with no page (Changelog, Docs, Blog, Support, About, Privacy, Terms); keeps Product links and copyright with current year
+- Accessible: skip link, focus rings, decorative visuals `aria-hidden`, chaos icon names `sr-only`, `Switch` labelled by clickable Monthly/Yearly
+- Responsive: hero stacks below `md` with arrow rotated 90°, one-column grids on mobile, no horizontal overflow at 360px
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/homepage-spec.md`; source mockup stays in `prototypes/homepage/`
+- `/` is already public (not in `PROTECTED_PATH_PREFIXES`); no proxy changes
+- Session check with `getSessionUserId()` after `await connection()` inside `<Suspense>` so the rest of the page stays static
+- No Stripe yet, so Upgrade to Pro goes to `/register`
+- No server actions; unit tests for the animation helper and price math if they live in `src/lib`
+- Browser check at 1440px and 360px: animations, toggle, every link, signed-in vs signed-out nav, reduced motion
 
 ## History
 
