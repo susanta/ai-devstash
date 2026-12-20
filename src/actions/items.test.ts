@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   createItem: vi.fn(),
   getItemCopyText: vi.fn(),
   setItemFavorite: vi.fn(),
+  setItemPin: vi.fn(),
   deleteFromR2: vi.fn(),
   areCollectionsOwnedBy: vi.fn(),
 }));
@@ -22,6 +23,7 @@ vi.mock("@/lib/db/items", () => ({
   createItem: mocks.createItem,
   getItemCopyText: mocks.getItemCopyText,
   setItemFavorite: mocks.setItemFavorite,
+  setItemPin: mocks.setItemPin,
 }));
 
 import {
@@ -29,6 +31,7 @@ import {
   deleteItem,
   getItemCopyText,
   setItemFavorite,
+  toggleItemPin,
   updateItem,
   updateItemFromForm,
 } from "@/actions/items";
@@ -635,5 +638,62 @@ describe("getItemCopyText", () => {
     const result = await getItemCopyText("item-1");
 
     expect(result).toEqual({ success: false, error: "Could not copy this item. Please try again." });
+  });
+});
+
+describe("toggleItemPin", () => {
+  const SIGNED_OUT = { success: false, error: "You need to be signed in to do that." };
+  const PIN_ERROR = { success: false, error: "Could not update this pin. Please try again." };
+
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.setItemPin.mockResolvedValue(true);
+  });
+
+  it("refuses when signed out", async () => {
+    signInAs(null);
+
+    expect(await toggleItemPin("item-1", true)).toEqual(SIGNED_OUT);
+    expect(mocks.setItemPin).not.toHaveBeenCalled();
+  });
+
+  it("refuses a session whose refresh token was revoked", async () => {
+    signInWithRevokedSession();
+
+    expect(await toggleItemPin("item-1", true)).toEqual(SIGNED_OUT);
+    expect(mocks.setItemPin).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty item id without touching the database", async () => {
+    expect(await toggleItemPin("", true)).toEqual({ success: false, error: "This item no longer exists." });
+    expect(mocks.setItemPin).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non-boolean pin state without touching the database", async () => {
+    expect(await toggleItemPin("item-1", "yes" as unknown as boolean)).toEqual(PIN_ERROR);
+    expect(mocks.setItemPin).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("saves isPinned = %s for the signed-in user's item", async (isPinned) => {
+    const result = await toggleItemPin("item-1", isPinned);
+
+    expect(mocks.setItemPin).toHaveBeenCalledWith("user-1", "item-1", isPinned);
+    expect(result).toEqual({ success: true, data: { id: "item-1", isPinned } });
+  });
+
+  it("refuses items that are missing or not the user's", async () => {
+    mocks.setItemPin.mockResolvedValue(false);
+
+    expect(await toggleItemPin("someone-elses-item", true)).toEqual({
+      success: false,
+      error: "This item no longer exists.",
+    });
+  });
+
+  it("returns a generic error when saving fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.setItemPin.mockRejectedValue(new Error("db down"));
+
+    expect(await toggleItemPin("item-1", true)).toEqual(PIN_ERROR);
   });
 });

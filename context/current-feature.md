@@ -1,16 +1,29 @@
-# Current Feature
+# Current Feature: Pinned Items
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- The drawer's Pin button works: clicking it pins or unpins the open item (today it is disabled in `ItemDrawer.tsx`)
+- New server action in `src/actions/items.ts` (spec name `toggleItemPin`), built like `setItemFavorite`: `getSessionUserId()`, empty id refused, non-boolean refused, `{ success, data, error }`, "This item no longer exists." when missing or not owned, generic error otherwise
+- It takes the new pinned value rather than flipping on the server, like the favorite action, so repeated clicks can't cancel out
+- Owner-scoped `updateMany` query in `src/lib/db/items.ts` that returns whether a row matched
+- Optimistic update: the pin fills or empties at once, ignores clicks while saving, and rolls back with an error toast if the save fails
+- Toasts "Item pinned" / "Item unpinned" on success, then `router.refresh()` so the pinned item moves to the top of lists and appears in (or leaves) the dashboard Pinned section
+- Reuse the favorite pattern: generalize `useFavoriteToggle` / `FavoriteToggleButton` into a shared toggle, or add a parallel pin hook and button, without changing how Favorite behaves
+- The drawer keeps showing the right state after a save (like `handleFavoriteSaved`)
+- Items only, not collections. The pin icon on `ItemCard` stays a static indicator
+- Tests for the new action and query (auth check, bad input, success, not found, error); `npm test`, lint and build pass; checked in the browser
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/pinned-spec.md`
+- Already pinned first: `/items/[type]`, `/collections/[id]` and the favorites Type view all order by `isPinned desc` then newest (`getItemsPage`, `getFavoriteItems`). Dashboard Pinned section reads `getPinnedItems` (limit `PINNED_ITEMS_LIMIT = 6`)
+- Not pinned first, kept as is: dashboard Recent Items (newest by definition), the command palette, and the favorites Name and Date sorts (the user picked an explicit order there)
+- Name: the spec says `toggleItemPin`; the favorite action is `setItemFavorite(itemId, isFavorite)`. The plan keeps the spec's name but passes the new value, matching the favorite pattern
+- No migration: `isPinned` already exists on `Item`
 
 ## History
 

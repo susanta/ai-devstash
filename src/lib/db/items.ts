@@ -413,6 +413,12 @@ export async function setItemFavorite(userId: string, itemId: string, isFavorite
   return count > 0;
 }
 
+/** Pins or unpins one of the user's items; false when it's missing or someone else's. */
+export async function setItemPin(userId: string, itemId: string, isPinned: boolean): Promise<boolean> {
+  const { count } = await prisma.item.updateMany({ where: { id: itemId, userId }, data: { isPinned } });
+  return count > 0;
+}
+
 /** Whether any item stores this R2 key, i.e. the upload is no longer a draft. */
 export async function isFileKeyInUse(key: string): Promise<boolean> {
   const count = await prisma.item.count({ where: { fileUrl: key } });

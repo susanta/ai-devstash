@@ -38,6 +38,7 @@ import {
   getOwnedItemTypeName,
   getSearchItems,
   setItemFavorite,
+  setItemPin,
   updateItem,
 } from "@/lib/db/items";
 
@@ -385,6 +386,24 @@ describe("setItemFavorite", () => {
     mocks.prisma.item.updateMany.mockResolvedValue({ count: 0 });
 
     expect(await setItemFavorite("user-1", "someone-elses-item", false)).toBe(false);
+  });
+});
+
+describe("setItemPin", () => {
+  it("only updates the pinned flag of the user's own item", async () => {
+    mocks.prisma.item.updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await setItemPin("user-1", "item-1", true)).toBe(true);
+    expect(mocks.prisma.item.updateMany).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1" },
+      data: { isPinned: true },
+    });
+  });
+
+  it("returns false when the item is missing or not the user's", async () => {
+    mocks.prisma.item.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await setItemPin("user-1", "someone-elses-item", false)).toBe(false);
   });
 });
 

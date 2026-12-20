@@ -68,14 +68,22 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
     setEditing(false);
   }, []);
 
-  // Keep the open item in step after a favorite toggle (only if it's still the item shown).
-  const handleFavoriteSaved = useCallback((itemId: string, isFavorite: boolean) => {
+  // Keep the open item in step after a favorite or pin toggle (only if it's still the item shown).
+  const updateOpenItem = useCallback((itemId: string, changes: Partial<ItemDetail>) => {
     setState((current) =>
       current.status === "ready" && current.item.id === itemId
-        ? { status: "ready", item: { ...current.item, isFavorite } }
+        ? { status: "ready", item: { ...current.item, ...changes } }
         : current,
     );
   }, []);
+  const handleFavoriteSaved = useCallback(
+    (itemId: string, isFavorite: boolean) => updateOpenItem(itemId, { isFavorite }),
+    [updateOpenItem],
+  );
+  const handlePinSaved = useCallback(
+    (itemId: string, isPinned: boolean) => updateOpenItem(itemId, { isPinned }),
+    [updateOpenItem],
+  );
 
   return (
     <ItemDrawerContext.Provider value={{ openItem }}>
@@ -91,6 +99,7 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
         onSaved={handleSaved}
         onDeleted={() => handleOpenChange(false)}
         onFavoriteSaved={handleFavoriteSaved}
+        onPinSaved={handlePinSaved}
       />
     </ItemDrawerContext.Provider>
   );

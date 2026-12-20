@@ -9,12 +9,10 @@ import { cn } from "@/lib/utils";
 
 interface ItemCardHeaderProps {
   item: DashboardItem;
-  /** Show the pin mark (left out where every card is pinned, e.g. the dashboard's Pinned section). */
-  showPin?: boolean;
 }
 
 /** Type icon, title, description, quick copy and the pin/favorite marks of an item card. */
-export function ItemCardHeader({ item, showPin = true }: ItemCardHeaderProps) {
+export function ItemCardHeader({ item }: ItemCardHeaderProps) {
   return (
     <div className="flex items-start gap-3">
       <TypeIcon typeName={item.typeName} size="md" />
@@ -24,7 +22,7 @@ export function ItemCardHeader({ item, showPin = true }: ItemCardHeaderProps) {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {item.canCopy && <CardCopyButton itemId={item.id} title={item.title} />}
-        {showPin && item.isPinned && <Pin className="size-4 text-muted-foreground" />}
+        {item.isPinned && <Pin className="size-4 text-muted-foreground" />}
         {item.isFavorite && <Star className="size-4 fill-note text-note" />}
       </div>
     </div>
