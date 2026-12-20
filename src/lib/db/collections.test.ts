@@ -27,6 +27,7 @@ import {
   getCollectionTypeNames,
   getRecentCollections,
   getSidebarCollections,
+  setCollectionFavorite,
   updateCollection,
 } from "@/lib/db/collections";
 
@@ -304,6 +305,24 @@ describe("updateCollection", () => {
     mocks.prisma.collection.updateMany.mockResolvedValue({ count: 0 });
 
     expect(await updateCollection("user-1", "other-users-col", DATA)).toBe(false);
+  });
+});
+
+describe("setCollectionFavorite", () => {
+  it("only updates the favorite flag of the user's own collection", async () => {
+    mocks.prisma.collection.updateMany.mockResolvedValue({ count: 1 });
+
+    expect(await setCollectionFavorite("user-1", "col-1", true)).toBe(true);
+    expect(mocks.prisma.collection.updateMany).toHaveBeenCalledWith({
+      where: { id: "col-1", userId: "user-1" },
+      data: { isFavorite: true },
+    });
+  });
+
+  it("returns false when the collection is missing or not the user's", async () => {
+    mocks.prisma.collection.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await setCollectionFavorite("user-1", "someone-elses", false)).toBe(false);
   });
 });
 

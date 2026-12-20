@@ -2,10 +2,12 @@
 
 import { Copy, Pencil, Pin, Star, X } from "lucide-react";
 
+import { setItemFavorite } from "@/actions/items";
 import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
 import { ItemDrawerBody, ItemDrawerBodySkeleton } from "@/components/items/ItemDrawerBody";
 import { ItemEditForm } from "@/components/items/ItemEditForm";
 import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
+import { FavoriteToggleButton } from "@/components/shared/FavoriteToggleButton";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -29,6 +31,7 @@ interface ItemDrawerProps {
   onCancelEdit: () => void;
   onSaved: (item: ItemDetail) => void;
   onDeleted: () => void;
+  onFavoriteSaved: (itemId: string, isFavorite: boolean) => void;
 }
 
 /** What the Copy button copies: the text content, else the URL, else the file name. */
@@ -40,17 +43,27 @@ interface ItemActionsProps {
   item: ItemDetail | null;
   onEdit: () => void;
   onDeleted: () => void;
+  onFavoriteSaved: (itemId: string, isFavorite: boolean) => void;
 }
 
-// Favorite and Pin are display-only until their own features land.
-function ItemActions({ item, onEdit, onDeleted }: ItemActionsProps) {
+// Pin is display-only until its own feature lands.
+function ItemActions({ item, onEdit, onDeleted, onFavoriteSaved }: ItemActionsProps) {
   const copyText = item && getCopyText(item);
 
   return (
     <div className="flex items-center gap-1">
-      <Button variant="ghost" size="icon-sm" disabled aria-label="Favorite" aria-pressed={item?.isFavorite ?? false}>
-        <Star className={cn(item?.isFavorite && "fill-note text-note")} />
-      </Button>
+      {item ? (
+        <FavoriteToggleButton
+          key={item.id}
+          isFavorite={item.isFavorite}
+          save={(isFavorite) => setItemFavorite(item.id, isFavorite)}
+          onSaved={(isFavorite) => onFavoriteSaved(item.id, isFavorite)}
+        />
+      ) : (
+        <Button variant="ghost" size="icon-sm" disabled aria-label="Favorite" aria-pressed={false}>
+          <Star />
+        </Button>
+      )}
       <Button variant="ghost" size="icon-sm" disabled aria-label="Pin" aria-pressed={item?.isPinned ?? false}>
         <Pin className={cn(item?.isPinned && "fill-current")} />
       </Button>
@@ -97,6 +110,7 @@ export function ItemDrawer({
   onCancelEdit,
   onSaved,
   onDeleted,
+  onFavoriteSaved,
 }: ItemDrawerProps) {
   const item = state.status === "ready" ? state.item : null;
 
@@ -113,7 +127,12 @@ export function ItemDrawer({
           <>
             <div className="flex items-center justify-between gap-3 border-b px-6 py-3">
               {item ? <ItemTypeBadge typeName={item.typeName} /> : <Skeleton className="h-6 w-20" />}
-              <ItemActions item={item} onEdit={onEdit} onDeleted={onDeleted} />
+              <ItemActions
+                item={item}
+                onEdit={onEdit}
+                onDeleted={onDeleted}
+                onFavoriteSaved={onFavoriteSaved}
+              />
             </div>
             <div className="flex-1 overflow-y-auto">
               {state.status === "loading" && <ItemDrawerBodySkeleton />}

@@ -7,6 +7,7 @@ import {
   createCollection as createCollectionInDb,
   deleteCollection as deleteCollectionInDb,
   getCollectionOptions as getCollectionOptionsInDb,
+  setCollectionFavorite as setCollectionFavoriteInDb,
   updateCollection as updateCollectionInDb,
   type CollectionOption,
   type CollectionSummary,
@@ -18,6 +19,7 @@ import {
   type UpdateCollectionData,
   type UpdateCollectionInput,
 } from "@/lib/validations/collections";
+import type { FavoriteResult } from "@/types/favorite";
 
 export type CreateCollectionFieldErrors = Partial<Record<keyof CreateCollectionInput, string[]>>;
 
@@ -39,6 +41,7 @@ const NOT_FOUND_ERROR = "This collection no longer exists.";
 const CREATE_COLLECTION_ERROR = "Could not create this collection. Please try again.";
 const UPDATE_COLLECTION_ERROR = "Could not save your changes. Please try again.";
 const DELETE_COLLECTION_ERROR = "Could not delete this collection. Please try again.";
+const FAVORITE_COLLECTION_ERROR = "Could not update this favorite. Please try again.";
 const LOAD_COLLECTIONS_ERROR = "Could not load your collections.";
 
 export type CollectionOptionsResult =
@@ -107,6 +110,27 @@ export async function updateCollection(
   } catch (error) {
     console.error("Update collection failed", error);
     return { success: false, error: UPDATE_COLLECTION_ERROR };
+  }
+}
+
+/** Sets one of the user's collections as a favorite or not (collection page and card menus). */
+export async function setCollectionFavorite(
+  collectionId: string,
+  isFavorite: boolean,
+): Promise<FavoriteResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof collectionId !== "string" || !collectionId) return { success: false, error: NOT_FOUND_ERROR };
+  if (typeof isFavorite !== "boolean") return { success: false, error: FAVORITE_COLLECTION_ERROR };
+
+  try {
+    const updated = await setCollectionFavoriteInDb(userId, collectionId, isFavorite);
+    if (!updated) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: { id: collectionId, isFavorite } };
+  } catch (error) {
+    console.error("Favorite collection failed", error);
+    return { success: false, error: FAVORITE_COLLECTION_ERROR };
   }
 }
 

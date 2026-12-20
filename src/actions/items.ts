@@ -10,6 +10,7 @@ import {
   deleteItem as deleteItemInDb,
   getItemCopyText as getItemCopyTextInDb,
   getOwnedItemTypeName,
+  setItemFavorite as setItemFavoriteInDb,
   updateItem as updateItemInDb,
   type ItemUpdate,
 } from "@/lib/db/items";
@@ -23,6 +24,7 @@ import {
   type UpdateItemData,
   type UpdateItemInput,
 } from "@/lib/validations/items";
+import type { FavoriteResult } from "@/types/favorite";
 import type { ItemDetail } from "@/types/item";
 
 export type UpdateItemFieldErrors = Partial<Record<keyof UpdateItemInput, string[]>>;
@@ -36,6 +38,7 @@ const INVALID_INPUT_ERROR = "Please fix the highlighted fields.";
 const NOT_FOUND_ERROR = "This item no longer exists.";
 const UPDATE_ITEM_ERROR = "Could not save your changes. Please try again.";
 const DELETE_ITEM_ERROR = "Could not delete this item. Please try again.";
+const FAVORITE_ITEM_ERROR = "Could not update this favorite. Please try again.";
 const CREATE_ITEM_ERROR = "Could not create this item. Please try again.";
 const INVALID_UPLOAD_ERROR = "Upload the file again.";
 const INVALID_COLLECTIONS_ERROR = "Some collections no longer exist. Choose them again.";
@@ -168,6 +171,24 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   } catch (error) {
     console.error("Delete item failed", error);
     return { success: false, error: DELETE_ITEM_ERROR };
+  }
+}
+
+/** Sets one of the signed-in user's items as a favorite or not (the item drawer's Favorite button). */
+export async function setItemFavorite(itemId: string, isFavorite: boolean): Promise<FavoriteResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+  if (typeof isFavorite !== "boolean") return { success: false, error: FAVORITE_ITEM_ERROR };
+
+  try {
+    const updated = await setItemFavoriteInDb(userId, itemId, isFavorite);
+    if (!updated) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: { id: itemId, isFavorite } };
+  } catch (error) {
+    console.error("Favorite item failed", error);
+    return { success: false, error: FAVORITE_ITEM_ERROR };
   }
 }
 

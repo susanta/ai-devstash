@@ -1,16 +1,27 @@
-# Current Feature
+# Current Feature: Favorite Toggle
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Item drawer: the Favorite button (currently shows state but disabled) toggles the item's `isFavorite`
+- Collection page (`/collections/[id]`): the Favorite star in `CollectionActions` (currently disabled) toggles the collection's `isFavorite`
+- Collection cards (`/collections` and dashboard): the Favorite/Unfavorite item in `CollectionCardMenu` (currently disabled) toggles it
+- Server actions for toggling item and collection favorites: `getSessionUserId()`, owner-scoped update, `{ success, data, error }`, "no longer exists" when missing or not owned, generic error on failure
+- Button state updates straight away, with a success toast; on failure the old state comes back with an error toast
+- `router.refresh()` so favorite marks, sidebar Favorites, ordering (favorites first on `/collections`) and stats stay in sync
+- Accessible labels and pressed state (`aria-pressed`, "Favorite"/"Unfavorite")
+- Tests for the new actions and queries
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec
+- "Cards" read as the collection cards, whose menu already has a disabled Favorite entry; item cards only show a static star mark today. Adding a toggle on item cards is not assumed — confirm before `start` if wanted
+- No migration: `isFavorite` already exists on `Item` and `Collection`
+- Existing patterns to follow: owner-scoped `updateMany` returning whether a row matched (`updateCollection`), `DeleteItemDialog`/`CollectionActions` for toasts and refresh
+- Pin toggle in the drawer stays disabled (separate feature)
 
 ## History
 

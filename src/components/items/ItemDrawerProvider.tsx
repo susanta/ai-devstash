@@ -68,6 +68,15 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
     setEditing(false);
   }, []);
 
+  // Keep the open item in step after a favorite toggle (only if it's still the item shown).
+  const handleFavoriteSaved = useCallback((itemId: string, isFavorite: boolean) => {
+    setState((current) =>
+      current.status === "ready" && current.item.id === itemId
+        ? { status: "ready", item: { ...current.item, isFavorite } }
+        : current,
+    );
+  }, []);
+
   return (
     <ItemDrawerContext.Provider value={{ openItem }}>
       {children}
@@ -81,6 +90,7 @@ export function ItemDrawerProvider({ children }: { children: ReactNode }) {
         onCancelEdit={() => setEditing(false)}
         onSaved={handleSaved}
         onDeleted={() => handleOpenChange(false)}
+        onFavoriteSaved={handleFavoriteSaved}
       />
     </ItemDrawerContext.Provider>
   );
