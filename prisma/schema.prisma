@@ -23,6 +23,7 @@ model User {
   isPro                Boolean   @default(false)
   stripeCustomerId     String?   @unique
   stripeSubscriptionId String?   @unique
+  editorPreferences    Json? // null or missing keys fall back to defaults (src/lib/editor-preferences.ts)
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
