@@ -1,13 +1,8 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
-import { KeyRound, TriangleAlert } from "lucide-react";
 
-import { SectionHeader } from "@/components/dashboard/SectionHeader";
-import { ChangePasswordForm } from "@/components/profile/ChangePasswordForm";
-import { DeleteAccountDialog } from "@/components/profile/DeleteAccountDialog";
 import { ProfileInfo, ProfileInfoSkeleton } from "@/components/profile/ProfileInfo";
 import { ProfileStats, ProfileStatsSkeleton } from "@/components/profile/ProfileStats";
-import { Card } from "@/components/ui/card";
 import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getProfileUser } from "@/lib/db/users";
@@ -25,26 +20,6 @@ async function ProfileContent() {
       <Suspense fallback={<ProfileStatsSkeleton />}>
         <ProfileStats userId={userId} />
       </Suspense>
-      {user.hasPassword && (
-        <section>
-          <SectionHeader title="Change password" icon={KeyRound} />
-          <Card className="px-6">
-            <ChangePasswordForm />
-          </Card>
-        </section>
-      )}
-      <section>
-        <SectionHeader title="Danger zone" icon={TriangleAlert} />
-        <Card className="flex-row items-center justify-between gap-4 border-destructive/40 px-6">
-          <div className="grid gap-1">
-            <p className="text-sm font-medium">Delete account</p>
-            <p className="text-sm text-muted-foreground">
-              Permanently delete your account and everything in it.
-            </p>
-          </div>
-          <DeleteAccountDialog />
-        </Card>
-      </section>
     </>
   );
 }
