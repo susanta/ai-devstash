@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Layers } from "lucide-react";
+import { Layers, Star } from "lucide-react";
 import { NewCollectionDialog } from "@/components/collections/NewCollectionDialog";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { SidebarToggle } from "@/components/layout/SidebarToggle";
 import { SearchTrigger } from "@/components/search/SearchTrigger";
+import { buttonVariants } from "@/components/ui/button";
 
 export function TopBar() {
   return (
@@ -25,6 +26,15 @@ export function TopBar() {
       <SearchTrigger />
 
       <div className="flex items-center gap-2">
+        {/* Icon-only below md, where "New collection" is hidden, so the bar still fits a phone. */}
+        <Link
+          href="/favorites"
+          aria-label="Favorites"
+          className={buttonVariants({ variant: "outline", size: "lg" })}
+        >
+          <Star />
+          <span className="hidden md:inline">Favorites</span>
+        </Link>
         <NewCollectionDialog />
         <NewItemDialog />
       </div>

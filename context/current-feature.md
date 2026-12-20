@@ -1,16 +1,29 @@
-# Current Feature
+# Current Feature: Favorites Page
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- New protected `/favorites` page (inside `AppShell`, `/favorites` added to `PROTECTED_PATH_PREFIXES`) listing everything the signed-in user has favorited
+- Two sections: **Favorite collections** (reuse `CollectionGrid`/`CollectionCard`, card menu works) and **Favorite items** (grouped by type like `/collections/[id]`: `FileItemList` for files, `ImageCard`/`ItemCard` in `ItemGrid` otherwise; drawer and quick copy work)
+- Header with a star icon, title and total counts; an empty state when nothing is favorited, and each section hidden (or showing a short hint) when it has no entries
+- Owner-scoped queries in `src/lib/db/items.ts` / `collections.ts` (no full content loaded, same ordering as elsewhere: pinned first then newest for items, by name for collections); paginate items with the existing `?page=N` helpers if needed
+- Unfavoriting (drawer, collection menu) refreshes the page so the entry disappears
+- Top bar: a "Favorites" link beside the "New collection" button (outline button with star icon; icon-only on small screens with an `aria-label` so it stays usable on mobile, where "New collection" is hidden)
+- Sidebar: the Favorites group gets a "View all favorites" link to `/favorites` (works in icon-collapsed mode via tooltip, and in the mobile drawer); the group stays visible with the link even when there are no favorite collections
+- Suspense skeletons, `error.tsx` with `retry()`, no horizontal overflow at phone width
+- Tests for new queries/utilities; `npm test`, lint and build pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec
+- Favorite toggling already exists (`setItemFavorite`, `setCollectionFavorite`, `useFavoriteToggle`); this feature only adds the listing page and links
+- Sidebar Favorites currently hides itself when empty (`CollectionsGroup` returns null) and is capped at `FAVORITE_COLLECTIONS_LIMIT = 10`
+- `NewCollectionDialog` trigger is `hidden md:inline-flex`, so on mobile the top bar only shows search + New item; the Favorites link must fit beside them without overflow (see the Mobile Card Overflow fix)
+- Cache Components: read `searchParams` inside `<Suspense>`, `await connection()` before `auth()` where needed
+- No migration needed
 
 ## History
 
