@@ -48,7 +48,7 @@ export function RecentItems({ items }: RecentItemsProps) {
       {items.length === 0 ? (
         <p className="text-muted-foreground">No items yet.</p>
       ) : (
-        <ul className="grid gap-3">
+        <ul className="grid grid-cols-1 gap-3">
           {items.map((item) => (
             <RecentItemCard key={item.id} item={item} />
           ))}

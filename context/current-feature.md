@@ -1,16 +1,22 @@
-# Current Feature
+# Current Feature: Fix Mobile Card Overflow
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Item cards render within the viewport on mobile (no horizontal scroll), starting with the dashboard Pinned cards from the user's screenshot
+- Check the other signed-in pages at phone width (dashboard, `/items/[type]`, `/collections`, `/collections/[id]`, `/settings`, item drawer) and fix any that overflow
+- Desktop layout unchanged
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request with a screenshot, no spec
+- Cause: the Pinned grid has no column template, so its single implicit `auto` column grows to the min-content width of the code preview `<pre>` (longest unwrapped line)
+- Found while checking at 360px: `ItemGrid` had the same implicit column; `SidebarInset` (`<main>`, a flex item) grew with its content; the top bar's `SearchTrigger` (flex item, `min-width: auto` counts its `truncate` text in full) stayed 275px and pushed the New item button off screen, making every page 429px wide
+- Fixes: `min-w-0` + `p-4 sm:p-6 lg:p-8` on `SidebarInset` in `AppShell`; explicit `grid-cols-1` on Pinned, Recent Items, `ItemGrid` and collection grids; `min-w-0` on `SearchTrigger`; card code previews (`ItemPreview`) wrap below `md`
+- Checked at 360px: dashboard, all seven `/items/*` pages, `/collections`, five `/collections/[id]`, `/profile`, `/settings` and the item drawer have no horizontal overflow; at 1440px the desktop layout is unchanged (32px padding, 2 Pinned columns, unwrapped previews)
 
 ## History
 

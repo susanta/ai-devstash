@@ -10,7 +10,7 @@ import type { CollectionSummary } from "@/lib/db/collections";
 import { cn } from "@/lib/utils";
 
 // 1 column on mobile, 2 from sm, 3 from xl; shared by the dashboard and /collections.
-const GRID_CLASSES = "grid gap-4 sm:grid-cols-2 xl:grid-cols-3";
+const GRID_CLASSES = "grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3";
 
 /**
  * A collection card ringed in its most-used item type's color. The title's link stretches over
