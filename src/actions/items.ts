@@ -11,6 +11,7 @@ import {
   getItemCopyText as getItemCopyTextInDb,
   getOwnedItemTypeName,
   setItemFavorite as setItemFavoriteInDb,
+  setItemPin as setItemPinInDb,
   updateItem as updateItemInDb,
   type ItemUpdate,
 } from "@/lib/db/items";
@@ -25,6 +26,7 @@ import {
   type UpdateItemInput,
 } from "@/lib/validations/items";
 import type { FavoriteResult } from "@/types/favorite";
+import type { PinResult } from "@/types/pin";
 import type { ItemDetail } from "@/types/item";
 
 export type UpdateItemFieldErrors = Partial<Record<keyof UpdateItemInput, string[]>>;
@@ -39,6 +41,7 @@ const NOT_FOUND_ERROR = "This item no longer exists.";
 const UPDATE_ITEM_ERROR = "Could not save your changes. Please try again.";
 const DELETE_ITEM_ERROR = "Could not delete this item. Please try again.";
 const FAVORITE_ITEM_ERROR = "Could not update this favorite. Please try again.";
+const PIN_ITEM_ERROR = "Could not update this pin. Please try again.";
 const CREATE_ITEM_ERROR = "Could not create this item. Please try again.";
 const INVALID_UPLOAD_ERROR = "Upload the file again.";
 const INVALID_COLLECTIONS_ERROR = "Some collections no longer exist. Choose them again.";
@@ -189,6 +192,27 @@ export async function setItemFavorite(itemId: string, isFavorite: boolean): Prom
   } catch (error) {
     console.error("Favorite item failed", error);
     return { success: false, error: FAVORITE_ITEM_ERROR };
+  }
+}
+
+/**
+ * Pins or unpins one of the user's items. Takes the new value rather than flipping it, so a
+ * repeated click can't undo itself; pinned items list first and show in the dashboard's Pinned.
+ */
+export async function toggleItemPin(itemId: string, isPinned: boolean): Promise<PinResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+  if (typeof isPinned !== "boolean") return { success: false, error: PIN_ITEM_ERROR };
+
+  try {
+    const updated = await setItemPinInDb(userId, itemId, isPinned);
+    if (!updated) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: { id: itemId, isPinned } };
+  } catch (error) {
+    console.error("Pin item failed", error);
+    return { success: false, error: PIN_ITEM_ERROR };
   }
 }
 

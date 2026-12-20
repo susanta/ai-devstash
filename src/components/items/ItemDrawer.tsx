@@ -2,18 +2,18 @@
 
 import { Copy, Pencil, Pin, Star, X } from "lucide-react";
 
-import { setItemFavorite } from "@/actions/items";
+import { setItemFavorite, toggleItemPin } from "@/actions/items";
 import { DeleteItemDialog } from "@/components/items/DeleteItemDialog";
 import { ItemDrawerBody, ItemDrawerBodySkeleton } from "@/components/items/ItemDrawerBody";
 import { ItemEditForm } from "@/components/items/ItemEditForm";
 import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
+import { PinToggleButton } from "@/components/items/PinToggleButton";
 import { FavoriteToggleButton } from "@/components/shared/FavoriteToggleButton";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { copyToClipboard } from "@/lib/clipboard";
-import { cn } from "@/lib/utils";
 import type { ItemDetail } from "@/types/item";
 
 export type ItemDrawerState =
@@ -32,6 +32,7 @@ interface ItemDrawerProps {
   onSaved: (item: ItemDetail) => void;
   onDeleted: () => void;
   onFavoriteSaved: (itemId: string, isFavorite: boolean) => void;
+  onPinSaved: (itemId: string, isPinned: boolean) => void;
 }
 
 /** What the Copy button copies: the text content, else the URL, else the file name. */
@@ -44,10 +45,10 @@ interface ItemActionsProps {
   onEdit: () => void;
   onDeleted: () => void;
   onFavoriteSaved: (itemId: string, isFavorite: boolean) => void;
+  onPinSaved: (itemId: string, isPinned: boolean) => void;
 }
 
-// Pin is display-only until its own feature lands.
-function ItemActions({ item, onEdit, onDeleted, onFavoriteSaved }: ItemActionsProps) {
+function ItemActions({ item, onEdit, onDeleted, onFavoriteSaved, onPinSaved }: ItemActionsProps) {
   const copyText = item && getCopyText(item);
 
   return (
@@ -64,9 +65,18 @@ function ItemActions({ item, onEdit, onDeleted, onFavoriteSaved }: ItemActionsPr
           <Star />
         </Button>
       )}
-      <Button variant="ghost" size="icon-sm" disabled aria-label="Pin" aria-pressed={item?.isPinned ?? false}>
-        <Pin className={cn(item?.isPinned && "fill-current")} />
-      </Button>
+      {item ? (
+        <PinToggleButton
+          key={`pin-${item.id}`}
+          isPinned={item.isPinned}
+          save={(isPinned) => toggleItemPin(item.id, isPinned)}
+          onSaved={(isPinned) => onPinSaved(item.id, isPinned)}
+        />
+      ) : (
+        <Button variant="ghost" size="icon-sm" disabled aria-label="Pin" aria-pressed={false}>
+          <Pin />
+        </Button>
+      )}
       <Button
         variant="ghost"
         size="icon-sm"
@@ -111,6 +121,7 @@ export function ItemDrawer({
   onSaved,
   onDeleted,
   onFavoriteSaved,
+  onPinSaved,
 }: ItemDrawerProps) {
   const item = state.status === "ready" ? state.item : null;
 
@@ -132,6 +143,7 @@ export function ItemDrawer({
                 onEdit={onEdit}
                 onDeleted={onDeleted}
                 onFavoriteSaved={onFavoriteSaved}
+                onPinSaved={onPinSaved}
               />
             </div>
             <div className="flex-1 overflow-y-auto">

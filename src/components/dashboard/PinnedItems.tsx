@@ -16,7 +16,7 @@ function PinnedItemCard({ item }: { item: DashboardItem }) {
   return (
     <ItemDrawerTrigger itemId={item.id} className="h-full">
       <Card className={cn("h-full px-4 transition-shadow", ITEM_TYPE_RING_COLORS[item.typeName])}>
-        <ItemCardHeader item={item} showPin={false} />
+        <ItemCardHeader item={item} />
         <ItemPreview preview={item.preview} />
         <ItemCardFooter item={item} />
       </Card>
