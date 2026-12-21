@@ -9,6 +9,10 @@
  * refresh tokens. Verification and password reset tokens aren't linked by foreign
  * key, so they are removed by email. Tags left with no items afterwards are removed too.
  *
+ * Users with a Stripe subscription are skipped: deleting them here wouldn't cancel the
+ * subscription, so they'd keep being billed. Cancel it in Stripe (or delete the account
+ * from Settings, which cancels it first), then run this again.
+ *
  * Runs against whatever DATABASE_URL points to — check the host it prints.
  */
 import "dotenv/config";
@@ -32,6 +36,7 @@ async function getUsersToDelete(demoUserId: string) {
     select: {
       id: true,
       email: true,
+      stripeSubscriptionId: true,
       _count: { select: { items: true, collections: true, itemTypes: true, accounts: true } },
     },
     orderBy: { createdAt: "asc" },
@@ -56,9 +61,20 @@ async function main() {
     throw new Error(`Demo user ${DEMO_USER.email} not found; aborting so nothing is wiped by mistake`);
   }
 
-  const users = await getUsersToDelete(demoUser.id);
+  const candidates = await getUsersToDelete(demoUser.id);
+  const subscribed = candidates.filter((user) => user.stripeSubscriptionId);
+  const users = candidates.filter((user) => !user.stripeSubscriptionId);
+
+  if (subscribed.length > 0) {
+    console.log(`Skipping ${subscribed.length} user(s) with a Stripe subscription (cancel it in Stripe first):`);
+    for (const { email, stripeSubscriptionId } of subscribed) {
+      console.log(`  - ${email}  (subscription: ${stripeSubscriptionId})`);
+    }
+    console.log("");
+  }
+
   if (users.length === 0) {
-    console.log("Nothing to delete: the demo user is the only user.");
+    console.log("Nothing to delete: no other users without a Stripe subscription.");
     return;
   }
 

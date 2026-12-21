@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   verifyPassword: vi.fn(),
   hashPassword: vi.fn(),
+  cancelSubscription: vi.fn(),
   prisma: {
     user: { findUnique: vi.fn(), update: vi.fn(), delete: vi.fn() },
     refreshToken: { updateMany: vi.fn() },
@@ -15,6 +16,9 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/auth", () => ({ auth: mocks.auth, signOut: mocks.signOut }));
 vi.mock("@/lib/prisma", () => ({ prisma: mocks.prisma }));
+vi.mock("@/lib/stripe", () => ({
+  getStripe: () => ({ subscriptions: { cancel: mocks.cancelSubscription } }),
+}));
 vi.mock("@/lib/auth/password", () => ({
   verifyPassword: mocks.verifyPassword,
   hashPassword: mocks.hashPassword,
@@ -156,5 +160,53 @@ describe("deleteAccount", () => {
     expect(result).toEqual({ success: true });
     expect(mocks.prisma.user.delete).toHaveBeenCalledWith({ where: { id: "user-1" } });
     expect(mocks.signOut).toHaveBeenCalledWith({ redirectTo: "/sign-in" });
+  });
+
+  it("doesn't call Stripe when the user has no subscription", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({ email: "someone@example.com", stripeSubscriptionId: null });
+
+    const result = await deleteAccount();
+
+    expect(result).toEqual({ success: true });
+    expect(mocks.cancelSubscription).not.toHaveBeenCalled();
+  });
+
+  it("cancels the Stripe subscription before deleting the user", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({ email: "someone@example.com", stripeSubscriptionId: "sub_1" });
+    const order: string[] = [];
+    mocks.cancelSubscription.mockImplementation(async () => {
+      order.push("cancel");
+    });
+    mocks.prisma.$transaction.mockImplementation(async () => {
+      order.push("delete");
+    });
+
+    const result = await deleteAccount();
+
+    expect(result).toEqual({ success: true });
+    expect(mocks.cancelSubscription).toHaveBeenCalledWith("sub_1");
+    expect(order).toEqual(["cancel", "delete"]);
+  });
+
+  it("keeps the account when canceling the subscription fails", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({ email: "someone@example.com", stripeSubscriptionId: "sub_1" });
+    mocks.cancelSubscription.mockRejectedValue(new Error("Stripe is down"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await deleteAccount();
+
+    expect(result).toEqual({ success: false, error: "Could not delete your account. Please try again." });
+    expect(mocks.prisma.$transaction).not.toHaveBeenCalled();
+    expect(mocks.signOut).not.toHaveBeenCalled();
+  });
+
+  it("deletes the account when Stripe no longer has the subscription", async () => {
+    mocks.prisma.user.findUnique.mockResolvedValue({ email: "someone@example.com", stripeSubscriptionId: "sub_gone" });
+    mocks.cancelSubscription.mockRejectedValue(Object.assign(new Error("No such subscription"), { code: "resource_missing" }));
+
+    const result = await deleteAccount();
+
+    expect(result).toEqual({ success: true });
+    expect(mocks.prisma.user.delete).toHaveBeenCalledWith({ where: { id: "user-1" } });
   });
 });

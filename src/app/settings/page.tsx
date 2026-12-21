@@ -5,6 +5,7 @@ import { KeyRound, SquareCode, TriangleAlert } from "lucide-react";
 import { SectionHeader } from "@/components/dashboard/SectionHeader";
 import { ChangePasswordForm } from "@/components/profile/ChangePasswordForm";
 import { DeleteAccountDialog } from "@/components/profile/DeleteAccountDialog";
+import { BillingSection } from "@/components/settings/BillingSection";
 import { EditorPreferencesForm } from "@/components/settings/EditorPreferencesForm";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -12,7 +13,10 @@ import { SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getProfileUser } from "@/lib/db/users";
 
-/** Editor preferences, then account actions: change password (accounts with a password only) and delete account. */
+/**
+ * Editor preferences, billing, then account actions: change password (accounts with a
+ * password only) and delete account.
+ */
 async function SettingsContent() {
   const userId = await getSessionUserId();
   if (!userId) redirect(SIGN_IN_PATH);
@@ -28,6 +32,7 @@ async function SettingsContent() {
           <EditorPreferencesForm />
         </Card>
       </section>
+      <BillingSection userId={userId} />
       {user.hasPassword && (
         <section>
           <SectionHeader title="Change password" icon={KeyRound} />
@@ -56,6 +61,7 @@ function SettingsContentSkeleton() {
   return (
     <>
       <Skeleton className="h-80 w-full rounded-xl" />
+      <Skeleton className="h-40 w-full rounded-xl" />
       <Skeleton className="h-64 w-full rounded-xl" />
       <Skeleton className="h-24 w-full rounded-xl" />
     </>

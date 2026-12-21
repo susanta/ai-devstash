@@ -20,6 +20,7 @@ Read the following to get the full context of the projects:
 
 - `npm test` — run Vitest unit tests once (`vitest.config.mts`)
 - `npm run test:watch` — Vitest in watch mode
+- `stripe listen --forward-to localhost:3000/api/webhooks/stripe` — forward Stripe test-mode webhooks locally (prints the `whsec_…` secret for `STRIPE_WEBHOOK_SECRET`)
 
 Unit tests cover **server actions and utilities only** (`src/actions/**/*.test.ts`, `src/lib/**/*.test.ts`), never components. See the Testing section in @context/coding-standards.md.
 

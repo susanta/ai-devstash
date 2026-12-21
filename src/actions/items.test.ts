@@ -11,11 +11,18 @@ const mocks = vi.hoisted(() => ({
   setItemPin: vi.fn(),
   deleteFromR2: vi.fn(),
   areCollectionsOwnedBy: vi.fn(),
+  getItemLimitError: vi.fn(),
+  hasProAccess: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
 vi.mock("@/lib/db/collections", () => ({ areCollectionsOwnedBy: mocks.areCollectionsOwnedBy }));
 vi.mock("@/lib/r2", () => ({ deleteFromR2: mocks.deleteFromR2 }));
+vi.mock("@/lib/billing/usage-limits", () => ({
+  UPLOADS_PRO_ERROR: "File and image uploads are a Pro feature.",
+  getItemLimitError: mocks.getItemLimitError,
+  hasProAccess: mocks.hasProAccess,
+}));
 vi.mock("@/lib/db/items", () => ({
   getOwnedItemTypeName: mocks.getOwnedItemTypeName,
   updateItem: mocks.updateItem,
@@ -58,6 +65,9 @@ const INVALID_COLLECTIONS_RESULT = {
 
 beforeEach(() => {
   mocks.areCollectionsOwnedBy.mockResolvedValue(true);
+  // Free-plan checks allow by default (as with PRO_GATING_ENABLED off).
+  mocks.getItemLimitError.mockResolvedValue(null);
+  mocks.hasProAccess.mockResolvedValue(true);
 });
 
 function signInAs(userId: string | null) {
@@ -438,6 +448,73 @@ describe("createItem", () => {
 
       expect(mocks.deleteFromR2).toHaveBeenCalledWith(PNG.key);
       expect(result).toEqual({ success: false, error: "Could not create this item. Please try again." });
+    });
+  });
+  describe("free plan limits", () => {
+    const LIMIT_ERROR = "Free plan limit reached: 50 items. Upgrade to Pro for unlimited items.";
+    const UPLOADS_ERROR = "File and image uploads are a Pro feature.";
+    const PNG = { key: "uploads/user-1/def-456.png", fileName: "logo.png", fileSize: 512 };
+
+    it("refuses a new item over the item limit without inserting", async () => {
+      mocks.getItemLimitError.mockResolvedValue(LIMIT_ERROR);
+
+      const result = await createItem(CREATE_INPUT);
+
+      expect(result).toEqual({ success: false, error: LIMIT_ERROR });
+      expect(mocks.getItemLimitError).toHaveBeenCalledWith("user-1");
+      expect(mocks.createItem).not.toHaveBeenCalled();
+      expect(mocks.deleteFromR2).not.toHaveBeenCalled();
+    });
+
+    it("removes the uploaded file when the item limit refuses it", async () => {
+      mocks.getItemLimitError.mockResolvedValue(LIMIT_ERROR);
+
+      const result = await createItem({ ...CREATE_INPUT, typeName: "image", file: PNG });
+
+      expect(result).toEqual({ success: false, error: LIMIT_ERROR });
+      expect(mocks.deleteFromR2).toHaveBeenCalledWith(PNG.key);
+      expect(mocks.createItem).not.toHaveBeenCalled();
+    });
+
+    it("refuses a file or image item without Pro access and removes the upload", async () => {
+      mocks.hasProAccess.mockResolvedValue(false);
+
+      const result = await createItem({ ...CREATE_INPUT, typeName: "image", file: PNG });
+
+      expect(result).toEqual({
+        success: false,
+        error: UPLOADS_ERROR,
+        fieldErrors: { file: [UPLOADS_ERROR] },
+      });
+      expect(mocks.deleteFromR2).toHaveBeenCalledWith(PNG.key);
+      expect(mocks.createItem).not.toHaveBeenCalled();
+    });
+
+    it("doesn't check Pro access for text items", async () => {
+      mocks.hasProAccess.mockResolvedValue(false);
+
+      const result = await createItem(CREATE_INPUT);
+
+      expect(result.success).toBe(true);
+      expect(mocks.hasProAccess).not.toHaveBeenCalled();
+    });
+
+    it("keeps the upload when the limit lookup fails", async () => {
+      mocks.getItemLimitError.mockRejectedValue(new Error("connection lost"));
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      const result = await createItem({ ...CREATE_INPUT, typeName: "image", file: PNG });
+
+      expect(result).toEqual({ success: false, error: "Could not create this item. Please try again." });
+      expect(mocks.deleteFromR2).not.toHaveBeenCalled();
+      expect(mocks.createItem).not.toHaveBeenCalled();
+    });
+
+    it("creates the item when the checks allow it", async () => {
+      const result = await createItem({ ...CREATE_INPUT, typeName: "image", file: PNG });
+
+      expect(result).toEqual({ success: true, data: UPDATED_ITEM });
+      expect(mocks.hasProAccess).toHaveBeenCalledWith("user-1");
     });
   });
 });

@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { getSessionUserId } from "@/lib/auth/session";
+import { UPLOADS_PRO_ERROR, getItemLimitError, hasProAccess } from "@/lib/billing/usage-limits";
 import { getItemTypeFields } from "@/lib/constants/item-types";
 import { areCollectionsOwnedBy } from "@/lib/db/collections";
 import {
@@ -100,6 +101,11 @@ export async function createItem(input: CreateItemInput): Promise<CreateItemResu
 
   // Checked apart from the insert so a lookup failure doesn't delete the user's upload.
   try {
+    const refused = await getFreePlanRefusal(userId, file !== null);
+    if (refused) {
+      if (file) await removeStoredFile(file.key);
+      return refused;
+    }
     if (!(await areCollectionsOwnedBy(userId, parsed.data.collectionIds))) return invalidCollectionsResult();
   } catch (error) {
     console.error("Checking item collections failed", error);
@@ -114,6 +120,19 @@ export async function createItem(input: CreateItemInput): Promise<CreateItemResu
     if (file) await removeStoredFile(file.key);
     return { success: false, error: CREATE_ITEM_ERROR };
   }
+}
+
+/**
+ * Free-plan refusal for a new item (item limit, then file/image uploads), or null when allowed.
+ * Always null while PRO_GATING_ENABLED is off.
+ */
+async function getFreePlanRefusal(userId: string, hasFile: boolean): Promise<CreateItemResult | null> {
+  const limitError = await getItemLimitError(userId);
+  if (limitError) return { success: false, error: limitError };
+  if (hasFile && !(await hasProAccess(userId))) {
+    return { success: false, error: UPLOADS_PRO_ERROR, fieldErrors: { file: [UPLOADS_PRO_ERROR] } };
+  }
+  return null;
 }
 
 /** The key must be one of this user's uploads, with an extension allowed for the item's type. */

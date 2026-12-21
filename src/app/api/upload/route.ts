@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
 import { getSessionUserId } from "@/lib/auth/session";
+import { UPLOADS_PRO_ERROR, hasProAccess } from "@/lib/billing/usage-limits";
 import { isFileKeyInUse } from "@/lib/db/items";
 import { deleteFromR2, uploadToR2 } from "@/lib/r2";
 import { checkRateLimit, getRateLimitMessage, getRetryAfterSeconds } from "@/lib/rate-limit";
@@ -32,6 +33,14 @@ function error(message: string, status: number, headers?: HeadersInit) {
 export async function POST(request: Request) {
   const userId = await getSessionUserId();
   if (!userId) return error("You need to be signed in to upload files.", 401);
+
+  // Before the rate limit, so free users don't spend their upload quota. No-op while gating is off.
+  try {
+    if (!(await hasProAccess(userId))) return error(UPLOADS_PRO_ERROR, 403);
+  } catch (lookupError) {
+    console.error("Checking Pro access for upload failed", lookupError);
+    return error("Could not upload the file. Please try again.", 500);
+  }
 
   const limit = await checkRateLimit("upload", userId);
   if (!limit.success) {

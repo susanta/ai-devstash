@@ -7,9 +7,11 @@ const mocks = vi.hoisted(() => ({
   deleteCollection: vi.fn(),
   getCollectionOptions: vi.fn(),
   setCollectionFavorite: vi.fn(),
+  getCollectionLimitError: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth: mocks.auth }));
+vi.mock("@/lib/billing/usage-limits", () => ({ getCollectionLimitError: mocks.getCollectionLimitError }));
 vi.mock("@/lib/db/collections", () => ({
   createCollection: mocks.createCollection,
   updateCollection: mocks.updateCollection,
@@ -45,6 +47,37 @@ describe("createCollection", () => {
   beforeEach(() => {
     signInAs("user-1");
     mocks.createCollection.mockResolvedValue(CREATED);
+    // Allowed by default, as with PRO_GATING_ENABLED off.
+    mocks.getCollectionLimitError.mockResolvedValue(null);
+  });
+
+  it("refuses a new collection over the free plan limit without inserting", async () => {
+    const limitError = "Free plan limit reached: 3 collections. Upgrade to Pro for unlimited collections.";
+    mocks.getCollectionLimitError.mockResolvedValue(limitError);
+
+    const result = await createCollection({ name: "React Patterns" });
+
+    expect(result).toEqual({ success: false, error: limitError });
+    expect(mocks.getCollectionLimitError).toHaveBeenCalledWith("user-1");
+    expect(mocks.createCollection).not.toHaveBeenCalled();
+  });
+
+  it("returns a generic error when the limit lookup fails", async () => {
+    mocks.getCollectionLimitError.mockRejectedValue(new Error("connection lost"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const result = await createCollection({ name: "React Patterns" });
+
+    expect(result.success).toBe(false);
+    if (result.success) return;
+    expect(result.error).toBe("Could not create this collection. Please try again.");
+    expect(mocks.createCollection).not.toHaveBeenCalled();
+  });
+
+  it("checks the limit only after the input is valid", async () => {
+    await createCollection({ name: "  " });
+
+    expect(mocks.getCollectionLimitError).not.toHaveBeenCalled();
   });
 
   it("refuses when signed out", async () => {

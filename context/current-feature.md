@@ -1,16 +1,35 @@
-# Current Feature
+# Current Feature: Stripe Integration Phase 2 — Integration & UI
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Webhook logic in `src/lib/billing/webhooks.ts`: `HANDLED_EVENTS` (checkout completed, subscription created/updated/deleted/paused/resumed, invoice paid/payment failed); `syncSubscription` always re-fetches the subscription from Stripe, finds the user by `stripeCustomerId` → `client_reference_id` → `metadata.userId`, writes `isPro`, customer id and subscription id (`null` when canceled), logs and returns for an unknown user; `handleStripeEvent` ignores payment-mode Checkout and reads invoice subscriptions from `parent.subscription_details`
+- `POST /api/webhooks/stripe`: raw body via `request.text()`, `constructEvent` with `stripe-signature`; 400 bad/missing signature, 200 unhandled, 500 on handling failure (Stripe retries), 200 on success; Node runtime, no auth
+- `src/actions/billing.ts`: `startCheckout(period)` (signed in, valid period, `checkout` rate limit, refuses users already Pro with a subscription, customer via `getOrCreateStripeCustomer`, subscription Checkout with `client_reference_id`, `subscription_data.metadata.userId`, promotion codes, success/cancel URLs to `/settings?checkout=…#billing` from `getAppUrl()`, `redirect` outside try/catch) and `openBillingPortal()` (needs a customer id, `return_url` `/settings#billing`); `{ success: false, error }` on failures
+- Feature gating with Phase 1's `usage-limits` (no-op unless `PRO_GATING_ENABLED=true`): item limit and file/image Pro check in `createItem` (upload removed when refused, kept on lookup failure), collection limit in `createCollection`, `403` on `POST /api/upload` before the rate limit; editing/deleting/favoriting/pinning and over-limit content after a downgrade stay allowed
+- Settings Billing section: server `BillingSection` (`id="billing"`, plan badge, free usage "x / 50 items · y / 3 collections") + client `BillingActions` (monthly/yearly `Switch` with `getProPlanPrice`, Upgrade → `startCheckout`, Manage billing → `openBillingPortal`, pending state, error toasts, `?checkout=success` notice and `?checkout=canceled` toast via `useSearchParams` in `<Suspense>`); between Editor preferences and Change password with a skeleton; fits at 360px
+- Homepage `PRO_PLAN.cta` → `/settings#billing`, "No Stripe checkout yet" comment removed
+- `deleteAccount` cancels the Stripe subscription before deleting (cancel failure → `DELETE_ACCOUNT_ERROR`, account kept); `db:cleanup` refuses users with a `stripeSubscriptionId`
+- `CLAUDE.md` Commands: `stripe listen --forward-to localhost:3000/api/webhooks/stripe`
+- Unit tests: `webhooks.test.ts`, `actions/billing.test.ts`; extended `items.test.ts`, `collections.test.ts`, `profile.test.ts` (Stripe, DB, session, rate limit and `redirect` mocked)
+- Stripe CLI end-to-end checklist from the spec (upgrade, 3-D Secure, cancel, portal, test-clock failures/renewal, signature/resend robustness, gating on/off, account delete, homepage CTA); tests, lint and build pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/stripe-phase-2-spec.md`; code and section references in `docs/stripe-integration-plan.md` (§6.6–6.9, §7.5–7.10, §8, §9); builds on Phase 1
+- Prerequisite status (checked at load, names only): `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID_MONTHLY`, `STRIPE_PRICE_ID_YEARLY` set in `.env`; `STRIPE_WEBHOOK_SECRET` **empty** (comes from `stripe listen`); `PRO_GATING_ENABLED` not in `.env`; **Stripe CLI not installed** — needed before the end-to-end checks (`stripe login`, `stripe listen`); Customer portal and billing settings in the Dashboard not verified
+- `isPro` is only set by the verified webhook, never by the success redirect; server checks keep reading `isPro` from the DB
+- Can be split if too large: 2a webhook + billing actions + Settings UI, 2b gating + account delete + homepage CTA
+- Out of scope: live mode/production webhook, storing status/period end (optional migration), trials, Stripe Tax, gating AI/export/custom types, PRO badges in the type picker
+- Run `npm test` from PowerShell (the Bash tool's `E:` path breaks Vitest)
+- Done (code): `src/lib/billing/webhooks.ts`, `src/app/api/webhooks/stripe/route.ts` (a missing `STRIPE_WEBHOOK_SECRET` throws → 500 so Stripe retries; bad signature → 400), `src/actions/billing.ts`, gating in `createItem` (`getFreePlanRefusal`: item limit, then file/image Pro check; upload removed when refused, kept on lookup failure), `createCollection` (limit inside the existing try → generic error on lookup failure), `POST /api/upload` (403 before the rate limit; lookup failure → 500 "Could not upload the file…"), `BillingSection` + `BillingActions` + `CheckoutStatus` in `src/components/settings/` on `/settings`, homepage `PRO_PLAN.cta` → `/settings#billing`, `deleteAccount` cancels the subscription first (`resource_missing` from Stripe treated as already gone so the delete isn't blocked forever), `db:cleanup` skips users with a subscription and lists them, `CLAUDE.md` `stripe listen` command
+- Fix during the browser check: the `?checkout=canceled` toast fired in an effect before the root `<Toaster>` subscribed on a fresh load and was lost; deferred with `setTimeout(0)` (toast set inside the timer so the dev double effect still shows one)
+- Tests: `webhooks.test.ts`, `actions/billing.test.ts`, extended `items.test.ts` (usage limits mocked, allow by default), `collections.test.ts`, `profile.test.ts` — 59 new, 606 total; lint and build pass
+- Checked without the Stripe CLI (dev server on :3000, demo user): `/settings` shows Billing between Editor preferences and Change password, "Free", "25 / 50 items · 6 / 3 collections", toggle $8/month ↔ $72/year "$6/month, billed yearly", Upgrade and Manage billing (the demo user already had a Stripe customer id on the dev branch, not set by this session), no overflow at 360px, no console errors; `?checkout=success` notice, `?checkout=canceled` toast (after the fix); homepage "Upgrade to Pro" → `/settings#billing`; webhook POST without signature → 400, with a bogus signature → 500 (secret not configured yet)
+- Not yet done (needs the Stripe CLI and `STRIPE_WEBHOOK_SECRET`): the spec's end-to-end checklist (Checkout payment, webhook delivery, portal, test clocks, gating with `PRO_GATING_ENABLED=true` in the browser, account delete with a subscription)
 
 ## History
 

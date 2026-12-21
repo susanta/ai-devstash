@@ -10,6 +10,7 @@ import { PASSWORD_RESET_SUCCESS_PARAM, SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getSessionUserId } from "@/lib/auth/session";
 import { DEMO_USER_EMAIL } from "@/lib/db/users";
 import { prisma } from "@/lib/prisma";
+import { getStripe } from "@/lib/stripe";
 import { changePasswordSchema } from "@/lib/validations/auth";
 
 export interface ChangePasswordState {
@@ -76,6 +77,22 @@ export async function changePassword(
 }
 
 /**
+ * Cancels a Stripe subscription immediately. True when it's canceled or Stripe no longer
+ * has it (`resource_missing`); false on any other error, which the caller treats as a stop.
+ * The Stripe customer is kept for invoices and records.
+ */
+async function cancelSubscription(subscriptionId: string): Promise<boolean> {
+  try {
+    await getStripe().subscriptions.cancel(subscriptionId);
+    return true;
+  } catch (error) {
+    if ((error as { code?: unknown } | null)?.code === "resource_missing") return true;
+    console.error("Canceling Stripe subscription on account delete failed", error);
+    return false;
+  }
+}
+
+/**
  * Deletes the signed-in user and all of their content (schema cascades), plus their
  * verification and password reset tokens, then signs out. The demo user is kept.
  */
@@ -84,10 +101,18 @@ export async function deleteAccount(): Promise<DeleteAccountResult> {
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, stripeSubscriptionId: true },
+    });
     if (!user) return { success: false, error: DELETE_ACCOUNT_ERROR };
     if (user.email === DEMO_USER_EMAIL) {
       return { success: false, error: "The demo account can't be deleted." };
+    }
+
+    // Stop billing first: never delete an account that is still being charged.
+    if (user.stripeSubscriptionId && !(await cancelSubscription(user.stripeSubscriptionId))) {
+      return { success: false, error: DELETE_ACCOUNT_ERROR };
     }
 
     await prisma.$transaction([

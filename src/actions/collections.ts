@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import { getSessionUserId } from "@/lib/auth/session";
+import { getCollectionLimitError } from "@/lib/billing/usage-limits";
 import {
   createCollection as createCollectionInDb,
   deleteCollection as deleteCollectionInDb,
@@ -76,6 +77,10 @@ export async function createCollection(input: CreateCollectionInput): Promise<Cr
   }
 
   try {
+    // Free plan collection limit (no-op while PRO_GATING_ENABLED is off).
+    const limitError = await getCollectionLimitError(userId);
+    if (limitError) return { success: false, error: limitError };
+
     const collection = await createCollectionInDb(userId, parsed.data);
     return { success: true, data: collection };
   } catch (error) {

@@ -155,7 +155,7 @@ export const FREE_PLAN: Plan = {
   cta: { label: "Start for free", href: REGISTER_PATH },
 };
 
-// No Stripe checkout yet, so upgrading starts with an account.
+// Upgrade starts from Settings → Billing; signed-out visitors go through sign-in first (protected route).
 export const PRO_PLAN: Plan = {
   name: "Pro",
   description: "For developers who live in their stash.",
@@ -167,7 +167,7 @@ export const PRO_PLAN: Plan = {
     "Export to JSON or ZIP",
     "Priority support",
   ],
-  cta: { label: "Upgrade to Pro", href: REGISTER_PATH },
+  cta: { label: "Upgrade to Pro", href: "/settings#billing" },
   featured: true,
 };
 
