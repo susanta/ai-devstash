@@ -1,16 +1,36 @@
-# Current Feature
+# Current Feature: Stripe Integration Phase 1 — Core Infrastructure
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `stripe` installed (server SDK only); Stripe variables documented in `.env.example`, plus `PRO_GATING_ENABLED` (off unless exactly `true`, trimmed, case-insensitive)
+- `src/lib/stripe.ts`: lazy cached `getStripe()` (SDK-pinned API version, `maxNetworkRetries: 2`, `appInfo`) and `getStripeWebhookSecret()`, both throwing clear errors when unset
+- `src/lib/billing/plans.ts`: `isBillingPeriod`, `getPriceId` (trimmed env, throws naming the variable), `isProSubscriptionStatus` (`active`, `trialing`, `past_due` → Pro)
+- `src/lib/billing/usage-limits.ts`: `isProGatingEnabled`, `isOverLimit`, `hasProAccess` (DB via `getUserIsPro`, always true while gating is off), `getItemLimitError`, `getCollectionLimitError` and the message constants; created only, not wired into actions yet
+- `src/lib/db/billing.ts`: `getBillingUser`, `saveStripeCustomerId` (only when null, returns the stored id), `findUserIdByCustomerId`, `updateUserSubscription`
+- `src/lib/billing/customers.ts`: `getOrCreateStripeCustomer` (email, name, `metadata.userId`, idempotency key `devstash-customer-<userId>`)
+- `isPro` in the session: `withIsPro` in the `src/auth.ts` JWT callback re-reads it from the DB on every validation (uses `token.id`, skips errored tokens, rotation unchanged); `session.user.isPro`; `next-auth.d.ts` updated
+- `checkout` rate limit (10/h per user) added for Phase 2
+- Unit tests: `usage-limits.test.ts` (required, case by case), `plans.test.ts`, `customers.test.ts`, `db/billing.test.ts`; no Stripe or DB calls
+- `npm test`, lint and build pass; manual check: setting `isPro` on the dev branch shows the PRO badge and `session.user.isPro` after a reload; with gating unset nothing changes
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/stripe-phase-1-spec.md`; code and section references in `docs/stripe-integration-plan.md`
+- No migration: `User` already has `isPro`, `stripeCustomerId`, `stripeSubscriptionId`
+- Server-side checks read `isPro` from the DB (`getUserIsPro`); the session copy is for display and client components
+- Decisions from the plan (§11): `past_due` counts as Pro, no trial, no tax, demo user stays Free
+- The `isPro` JWT sync adds a PK lookup per `auth()` call (about two per page load); JWT/session callbacks aren't unit-tested, covered by the manual check
+- Manual check writes `isPro` on the **development** Neon branch only (`br-purple-morning-bi9o5ikc`), set back to `false` afterwards
+- Out of scope (Phase 2, `stripe-phase-2-spec.md`): Checkout/Portal actions, webhook, applying limits, Settings Billing UI, homepage CTA, account-delete cancellation, Stripe CLI testing
+- Done: `stripe@23.4.0` (pinned API `2026-12-16.endive`, as the plan expected); `src/lib/stripe.ts` (trims the key/secret), `src/lib/billing/plans.ts`, `src/lib/billing/usage-limits.ts`, `src/lib/db/billing.ts`, `src/lib/billing/customers.ts`; `withIsPro` in `src/auth.ts` (sign-in, inside the access window and after rotation; errored tokens skipped), `session.user.isPro`, `next-auth.d.ts`; `checkout` rate limit; `.env.example` comments + `PRO_GATING_ENABLED`
+- Tests: `usage-limits.test.ts`, `plans.test.ts`, `customers.test.ts`, `db/billing.test.ts`, plus `stripe.test.ts` (missing/blank key and secret, client reused) — 74 new, 547 total
+- Manual check (dev branch, demo user): signed in with `isPro = true` → session `isPro: true` and PRO badge; then while signed in, `false` → `true` in the DB and a plain reload showed `isPro: true` and the badge without signing out (the webhook scenario); reset to `false`; no console errors. Gating unset: nothing calls `usage-limits` yet, so no behaviour change
+- Gotcha: `npm test` from the Bash tool failed every suite ("Vitest failed to find the runner") because the shell resolved the project as `E:` while the workspace is `e:` (two copies of Vitest's runner); running from PowerShell in `e:\` passes. Not a code problem
+- Tests, lint and build pass
 
 ## History
 

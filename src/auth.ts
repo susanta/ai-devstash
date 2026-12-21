@@ -36,6 +36,18 @@ async function refreshAccessToken(token: JWT): Promise<JWT> {
   }
 }
 
+/**
+ * Re-reads `isPro` from the database on every token validation, so a change made by the
+ * Stripe webhook shows up on the next request (a reload after checkout). NextAuth's
+ * `trigger === "update"` doesn't reliably pick up such server-side changes.
+ * Server-side checks still read `isPro` from the DB; the session copy is for display.
+ */
+async function withIsPro(token: JWT): Promise<JWT> {
+  if (!token.id || token.error) return token;
+  const user = await prisma.user.findUnique({ where: { id: token.id }, select: { isPro: true } });
+  return { ...token, isPro: user?.isPro ?? false };
+}
+
 // Replace the edge-safe Credentials placeholder with the real bcrypt check.
 const providers = authConfig.providers.map((provider) =>
   typeof provider !== "function" && provider.type === "credentials"
@@ -51,22 +63,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user?.id) {
-        return {
+        return withIsPro({
           ...token,
           id: user.id,
           refreshToken: await issueRefreshToken(user.id),
           accessTokenExpires: Date.now() + ACCESS_TOKEN_TTL_MS,
           error: undefined,
-        };
+        });
       }
 
       if (token.error) return token;
-      if (Date.now() < token.accessTokenExpires) return token;
+      if (Date.now() < token.accessTokenExpires) return withIsPro(token);
 
-      return refreshAccessToken(token);
+      return withIsPro(await refreshAccessToken(token));
     },
     session({ session, token }) {
       session.user.id = token.id;
+      session.user.isPro = token.isPro ?? false;
       session.error = token.error;
       return session;
     },
