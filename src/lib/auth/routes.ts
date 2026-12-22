@@ -3,6 +3,7 @@ export const REGISTER_PATH = "/register";
 export const DEFAULT_SIGNED_IN_PATH = "/dashboard";
 export const FORGOT_PASSWORD_PATH = "/forgot-password";
 export const RESET_PASSWORD_PATH = "/reset-password";
+export const UPGRADE_PATH = "/upgrade";
 
 /** Query param on the sign-in page after a successful password reset (`?reset=success`). */
 export const PASSWORD_RESET_SUCCESS_PARAM = "reset";
@@ -11,7 +12,15 @@ export const PASSWORD_RESET_SUCCESS_PARAM = "reset";
 export const AUTH_ROUTES = [SIGN_IN_PATH, REGISTER_PATH];
 
 /** Route prefixes that require a valid session. Everything else is public. */
-export const PROTECTED_PATH_PREFIXES = ["/dashboard", "/profile", "/settings", "/favorites", "/items", "/collections"];
+export const PROTECTED_PATH_PREFIXES = [
+  "/dashboard",
+  "/profile",
+  "/settings",
+  "/favorites",
+  "/items",
+  "/collections",
+  UPGRADE_PATH,
+];
 
 export function isProtectedPath(pathname: string): boolean {
   return PROTECTED_PATH_PREFIXES.some(

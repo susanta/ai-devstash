@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import { Checklist } from "@/components/home/Checklist";
 import { GRADIENT_BG, GRADIENT_BUTTON } from "@/components/home/styles";
@@ -10,9 +11,14 @@ import { cn } from "@/lib/utils";
 interface PricingCardProps {
   plan: Plan;
   price: { amount: string; period: string; note?: string };
+  /** Replaces the plan's CTA link, e.g. a Checkout button or a "Current plan" label on /upgrade. */
+  action?: ReactNode;
+  /** Optional heading level for the plan name (homepage uses h3 under the section's h2). */
+  headingLevel?: "h2" | "h3";
 }
 
-export function PricingCard({ plan, price }: PricingCardProps) {
+export function PricingCard({ plan, price, action, headingLevel = "h3" }: PricingCardProps) {
+  const Heading = headingLevel;
   return (
     <Card
       className={cn(
@@ -30,7 +36,7 @@ export function PricingCard({ plan, price }: PricingCardProps) {
           Most Popular
         </Badge>
       )}
-      <h3 className="text-xl font-semibold">{plan.name}</h3>
+      <Heading className="text-xl font-semibold">{plan.name}</Heading>
       <p className="mt-4 flex items-baseline gap-1">
         <span className="text-4xl font-bold tracking-tight">
           {price.amount}
@@ -48,19 +54,21 @@ export function PricingCard({ plan, price }: PricingCardProps) {
       <div className="mb-8 flex-1">
         <Checklist items={plan.features} compact />
       </div>
-      <Link
-        href={plan.cta.href}
-        className={cn(
-          buttonVariants({
-            variant: plan.featured ? "default" : "outline",
-            size: "lg",
-          }),
-          "h-11 w-full",
-          plan.featured && GRADIENT_BUTTON,
-        )}
-      >
-        {plan.cta.label}
-      </Link>
+      {action ?? (
+        <Link
+          href={plan.cta.href}
+          className={cn(
+            buttonVariants({
+              variant: plan.featured ? "default" : "outline",
+              size: "lg",
+            }),
+            "h-11 w-full",
+            plan.featured && GRADIENT_BUTTON,
+          )}
+        >
+          {plan.cta.label}
+        </Link>
+      )}
     </Card>
   );
 }

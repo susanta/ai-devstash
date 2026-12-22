@@ -13,6 +13,9 @@ export interface PlanPrice {
   note: string;
 }
 
+/** The Free plan's price as shown on the plan cards. */
+export const FREE_PLAN_PRICE: Pick<PlanPrice, "amount" | "period"> = { amount: "$0", period: "/forever" };
+
 /** "$8", or "$6.50" when the amount isn't a whole number. */
 export function formatPrice(amount: number): string {
   return `$${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;

@@ -1,14 +1,13 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 
-import { ProUpgradePrompt } from "@/components/billing/ProUpgradePrompt";
 import { TypeIcon } from "@/components/dashboard/TypeIcon";
 import { FileItemList, FileItemListSkeleton } from "@/components/items/FileItemList";
 import { ItemGrid, ItemGridSkeleton } from "@/components/items/ItemGrid";
 import { NewItemDialog } from "@/components/items/NewItemDialog";
 import { PaginationControls } from "@/components/shared/PaginationControls";
 import { Skeleton } from "@/components/ui/skeleton";
-import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { SIGN_IN_PATH, UPGRADE_PATH } from "@/lib/auth/routes";
 import { getSessionUserId } from "@/lib/auth/session";
 import { canAccessItemType } from "@/lib/billing/usage-limits";
 import { getItemTypeLabel, getItemTypeNameFromSlug, isCreatableItemType } from "@/lib/constants/item-types";
@@ -25,10 +24,8 @@ async function ItemsContent({ slug, page }: { slug: string; page: number }) {
   const itemType = await getItemTypeBySlug(userId, slug);
   if (!itemType) notFound();
 
-  // Files and images are Pro-only: free users get an upgrade page and no items are loaded.
-  if (!(await canAccessItemType(userId, itemType.name))) {
-    return <ProUpgradePrompt typeName={itemType.name} />;
-  }
+  // Files and images are Pro-only: free users go to /upgrade and no items are loaded.
+  if (!(await canAccessItemType(userId, itemType.name))) redirect(UPGRADE_PATH);
 
   const pathname = `/items/${slug}`;
   const { rows: items, totalCount } = await getItemsByType(

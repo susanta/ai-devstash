@@ -1,16 +1,32 @@
-# Current Feature
+# Current Feature: Upgrade Page and Header Button
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Free (non-Pro) users see a subtle ghost "Upgrade" button in the top bar (Pro users don't); fits the top bar at 360px
+- New protected `/upgrade` page: homepage-style pricing (Monthly/Yearly toggle with the savings badge, Free and Pro plan cards with features); Pro shows $8/month or $72/year ($6/month billed yearly)
+- From `/upgrade` the user picks the period and clicks upgrade → `startCheckout(period)` → Stripe Checkout; errors as toasts, pending state while redirecting
+- Pro users visiting `/upgrade` see that they're already on Pro with a Manage billing link instead of a checkout button
+- Other "Upgrade to Pro" entry points lead to `/upgrade` (Pro type upgrade prompt, homepage Pro card, Settings Billing for free users)
+- Free users opening `/items/files` or `/items/images` (sidebar click or typed URL) are redirected to `/upgrade` instead of the earlier in-page upgrade card
+- `/upgrade` added to `PROTECTED_PATH_PREFIXES` (test updated); no console errors; tests, lint and build pass
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec
+- Reuse: `PricingCard` (takes an optional custom action instead of its link), `getProPlanPrice`, `getYearlySavingsPercent`, `FREE_PLAN`/`PRO_PLAN`; the Monthly/Yearly toggle is extracted into a shared `BillingPeriodToggle` used by the homepage and `/upgrade`
+- The upgrade link reads Pro status from the DB (`getUserIsPro`) inside `<Suspense>` so the top bar doesn't block
+- Shown to non-Pro users regardless of `PRO_GATING_ENABLED` (upgrading is possible either way)
+- The demo seed change (`prisma/seed-data.ts`) is still a separate uncommitted change, kept out of this feature's commits
+- Done: `UpgradeNavLink` (`src/components/layout/`, async server component in `<Suspense>` in `TopBar`: `connection()`, session, `getUserIsPro`; ghost button, purple `Sparkles`, "Upgrade" text from `md`, `aria-label` "Upgrade to Pro", only for signed-in non-Pro users); `/upgrade` (`src/app/upgrade/` with `AppShell` layout; h1 "Upgrade to DevStash Pro"; free users get `UpgradePlans`: `BillingPeriodToggle` + Free card with a disabled "Current plan" and Pro card whose gradient button "Upgrade to Pro (monthly|yearly)" calls `startCheckout(period)`, "Redirecting to checkout…" while pending, error toasts; Pro users get "You're already on Pro" + Manage billing → `/settings#billing`); `UPGRADE_PATH` in `src/lib/auth/routes.ts`, added to `PROTECTED_PATH_PREFIXES` (tests cover `/upgrade` and `/upgradex`); shared `BillingPeriodToggle` (`src/components/billing/`, moved from `PricingPlans`, `useId` label, `disabled`); `PricingCard` takes optional `action` and `headingLevel`; `FREE_PLAN_PRICE` in `src/lib/pricing.ts`; entry points now go to `/upgrade`: `ProUpgradePrompt`, homepage `PRO_PLAN.cta`, Settings Billing (free users: "Upgrade to Pro" link; its old in-place monthly/yearly checkout removed, Manage billing unchanged)
+- Top bar on phones: the extra icon pushed New item off screen at 360px (374px wide), so below `sm` the header uses `gap-2 px-3` and the actions `gap-1` (desktop unchanged)
+- Checked in the browser on the dev branch (demo user is now Pro with a real sandbox subscription after the webhook path fix; `isPro` flipped to `false` only for the free-view checks, restored to `true` each time, Upgrade not clicked while flipped): Pro → no header link, `/upgrade` shows "You're already on Pro", Settings Billing "Pro"; free → ghost Upgrade before Favorites, `/upgrade` Free/Pro cards, toggle → "$72/year", "$6/month, billed yearly", "Upgrade to Pro (yearly)", Settings links to `/upgrade`; no horizontal overflow at 360px or 1440px; a one-off server render error ("reading 'amount'") right after `pricing.ts` was hot-reloaded did not recur on fresh loads of `/upgrade` (free and Pro) or `/`
+- Not clicked through: the actual Checkout redirect from `/upgrade` (same `startCheckout` action as before, already unit-tested; avoided creating a second session for the subscribed demo customer)
+- Follow-up request: `/items/[type]` now `redirect(UPGRADE_PATH)`s free users on Pro types (still before any items are queried; inside streamed Suspense, so a client-side replace) instead of rendering `ProUpgradePrompt`; `ProUpgradePrompt.tsx` became unused and was deleted at the user's request. Checked as a free user (demo `isPro` flipped to `false`, restored to `true`): sidebar Images and Files clicks and typed `/items/images`, `/items/files` all land on `/upgrade`, `/items/snippets` unchanged, no console errors; as Pro both lists still show
+- 631 tests; lint and build pass
 
 ## History
 

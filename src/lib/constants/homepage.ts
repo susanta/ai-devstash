@@ -16,7 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { FREE_COLLECTION_LIMIT, FREE_ITEM_LIMIT } from "@/lib/pricing";
-import { REGISTER_PATH, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { REGISTER_PATH, SIGN_IN_PATH, UPGRADE_PATH } from "@/lib/auth/routes";
 
 export interface HomeLink {
   label: string;
@@ -155,7 +155,7 @@ export const FREE_PLAN: Plan = {
   cta: { label: "Start for free", href: REGISTER_PATH },
 };
 
-// Upgrade starts from Settings → Billing; signed-out visitors go through sign-in first (protected route).
+// Upgrade starts on /upgrade; signed-out visitors go through sign-in first (protected route).
 export const PRO_PLAN: Plan = {
   name: "Pro",
   description: "For developers who live in their stash.",
@@ -167,7 +167,7 @@ export const PRO_PLAN: Plan = {
     "Export to JSON or ZIP",
     "Priority support",
   ],
-  cta: { label: "Upgrade to Pro", href: "/settings#billing" },
+  cta: { label: "Upgrade to Pro", href: UPGRADE_PATH },
   featured: true,
 };
 
