@@ -1,5 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// A light stand-in for the SDK: re-importing the real `stripe` package after every
+// vi.resetModules() is slow enough to time out when the whole suite runs in parallel.
+vi.mock("stripe", () => ({
+  default: class FakeStripe {
+    constructor(
+      readonly key: string,
+      readonly config: unknown,
+    ) {}
+  },
+}));
+
 // Fresh module per test, since the client is cached at module level.
 async function loadStripeModule() {
   return import("@/lib/stripe");
@@ -34,6 +45,16 @@ describe("getStripe", () => {
 
     const client = getStripe();
     expect(client).toBe(getStripe());
+  });
+
+  it("passes the trimmed key, retries and app info to the SDK", async () => {
+    vi.stubEnv("STRIPE_SECRET_KEY", " sk_test_dummy ");
+    const { getStripe } = await loadStripeModule();
+
+    expect(getStripe()).toMatchObject({
+      key: "sk_test_dummy",
+      config: { maxNetworkRetries: 2, appInfo: { name: "DevStash" } },
+    });
   });
 });
 

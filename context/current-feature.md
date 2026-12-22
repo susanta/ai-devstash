@@ -1,16 +1,26 @@
-# Current Feature
+# Current Feature: Upgrade Page for Pro Item Types
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Free users visiting `/items/files` or `/items/images` see an upgrade page instead of the list (no items queried)
+- Upgrade page: the type's icon and name, "<Type> are a Pro feature", what Pro includes, price from `getProPlanPrice`, "Upgrade to Pro" → `/settings#billing` and "Back to dashboard"
+- Uses the same `hasProAccess` check as uploads, so it follows `PRO_GATING_ENABLED` (off → everyone sees the lists); Pro users unchanged
+- Pure helper for the "is this a Pro-only type" rule with unit tests; fits at 360px; no console errors
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec
+- Pro types come from `PRO_ITEM_TYPES` in `src/lib/constants/item-types.ts` (file, image)
+- Out of scope: file/image items shown elsewhere (dashboard, collections, favorites, search, drawer) for free users; the sidebar keeps its PRO badges and links
+- The demo seed change (`prisma/seed-data.ts`, 3 collections) is a separate uncommitted change, kept out of this feature's commits
+- Done: `isProItemType(typeName)` in `src/lib/constants/item-types.ts` (from `PRO_ITEM_TYPES`); `canAccessItemType(userId, typeName)` in `src/lib/billing/usage-limits.ts` (non-Pro types always allowed, Pro types via `hasProAccess`, so gating off → allowed); `/items/[type]` returns `ProUpgradePrompt` (`src/components/billing/`) right after the type lookup, before any items are queried; the prompt shows the type icon with a lock, "<Type> are a Pro feature", `PRO_PLAN.features`, "$8/month or $72/year ($6/month, billed yearly)", "Upgrade to Pro" → `/settings#billing` and "Back to dashboard"
+- Also fixed a flaky test: `src/lib/stripe.test.ts` re-imported the real `stripe` SDK after every `vi.resetModules()`, and under the parallel full run one cold import timed out (5 s); it now mocks `stripe` with a small class and checks the key, retries and app info passed to it
+- Tests: `isProItemType` and `canAccessItemType` cases + one Stripe client case (629 total); lint and build pass
+- Checked in the browser as the free demo user with `PRO_GATING_ENABLED=true`: `/items/images` and `/items/files` show the upgrade page at 1440px and 360px (no overflow), `/items/snippets` still lists, "Upgrade to Pro" lands on `/settings#billing`; with `isPro` temporarily `true` on the dev branch both pages show their lists (then reset to `false`); no console warnings or errors
 
 ## History
 

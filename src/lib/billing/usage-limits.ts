@@ -1,3 +1,4 @@
+import { isProItemType } from "@/lib/constants/item-types";
 import { getCollectionStats } from "@/lib/db/collections";
 import { getItemStats } from "@/lib/db/items";
 import { getUserIsPro } from "@/lib/db/users";
@@ -25,6 +26,12 @@ export function isOverLimit(count: number, limit: number, isPro: boolean): boole
 export async function hasProAccess(userId: string): Promise<boolean> {
   if (!isProGatingEnabled()) return true;
   return getUserIsPro(userId);
+}
+
+/** Whether the user may open a type's pages: Pro-only types (files, images) need Pro access. */
+export async function canAccessItemType(userId: string, typeName: string): Promise<boolean> {
+  if (!isProItemType(typeName)) return true;
+  return hasProAccess(userId);
 }
 
 /** null when the user may create another item, otherwise the message to show. */

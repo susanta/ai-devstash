@@ -72,6 +72,11 @@ export const ITEM_TYPE_BORDER_COLORS: Record<string, string> = {
 /** Item types that require a Pro subscription */
 export const PRO_ITEM_TYPES: ReadonlySet<string> = new Set(["file", "image"]);
 
+/** File and image items (uploads) are Pro-only. */
+export function isProItemType(typeName: string): boolean {
+  return PRO_ITEM_TYPES.has(typeName);
+}
+
 /** System types that can be created from the New item dialog (file and image via upload). */
 export const CREATABLE_ITEM_TYPES = ["snippet", "prompt", "command", "note", "link", "file", "image"] as const;
 export type CreatableItemType = (typeof CREATABLE_ITEM_TYPES)[number];

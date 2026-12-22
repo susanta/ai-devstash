@@ -6,6 +6,7 @@ import {
   getItemTypeNameFromSlug,
   getSystemTypeOrder,
   isCreatableItemType,
+  isProItemType,
 } from "@/lib/constants/item-types";
 
 describe("isCreatableItemType", () => {
@@ -68,5 +69,15 @@ describe("getSystemTypeOrder", () => {
     expect(getSystemTypeOrder("snippet")).toBe(0);
     expect(getSystemTypeOrder("link")).toBe(6);
     expect(getSystemTypeOrder("custom")).toBe(7);
+  });
+});
+
+describe("isProItemType", () => {
+  it.each(["file", "image"])("is true for %s", (typeName) => {
+    expect(isProItemType(typeName)).toBe(true);
+  });
+
+  it.each(["snippet", "prompt", "command", "note", "link", "recipe", "", "files"])("is false for %j", (typeName) => {
+    expect(isProItemType(typeName)).toBe(false);
   });
 });

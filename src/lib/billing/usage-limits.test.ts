@@ -12,6 +12,7 @@ vi.mock("@/lib/db/users", () => ({ getUserIsPro: mocks.getUserIsPro }));
 
 import {
   COLLECTION_LIMIT_ERROR,
+  canAccessItemType,
   ITEM_LIMIT_ERROR,
   getCollectionLimitError,
   getItemLimitError,
@@ -196,5 +197,46 @@ describe("getCollectionLimitError", () => {
 
       await expect(getCollectionLimitError("user-1")).rejects.toThrow("db down");
     });
+  });
+});
+
+describe("canAccessItemType", () => {
+  it.each(["snippet", "prompt", "command", "note", "link"])(
+    "always allows %s without reading the user",
+    async (typeName) => {
+      vi.stubEnv("PRO_GATING_ENABLED", "true");
+
+      await expect(canAccessItemType("user-1", typeName)).resolves.toBe(true);
+      expect(mocks.getUserIsPro).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(["file", "image"])("allows %s for everyone while gating is off", async (typeName) => {
+    vi.stubEnv("PRO_GATING_ENABLED", undefined);
+
+    await expect(canAccessItemType("user-1", typeName)).resolves.toBe(true);
+    expect(mocks.getUserIsPro).not.toHaveBeenCalled();
+  });
+
+  it.each(["file", "image"])("refuses %s for free users when gating is on", async (typeName) => {
+    vi.stubEnv("PRO_GATING_ENABLED", "true");
+    mocks.getUserIsPro.mockResolvedValue(false);
+
+    await expect(canAccessItemType("user-1", typeName)).resolves.toBe(false);
+    expect(mocks.getUserIsPro).toHaveBeenCalledWith("user-1");
+  });
+
+  it.each(["file", "image"])("allows %s for Pro users when gating is on", async (typeName) => {
+    vi.stubEnv("PRO_GATING_ENABLED", "true");
+    mocks.getUserIsPro.mockResolvedValue(true);
+
+    await expect(canAccessItemType("user-1", typeName)).resolves.toBe(true);
+  });
+
+  it("lets a failed Pro lookup propagate", async () => {
+    vi.stubEnv("PRO_GATING_ENABLED", "true");
+    mocks.getUserIsPro.mockRejectedValue(new Error("db down"));
+
+    await expect(canAccessItemType("user-1", "image")).rejects.toThrow("db down");
   });
 });
