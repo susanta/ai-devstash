@@ -2,13 +2,22 @@
 
 ## Status
 
-Not Started
+In Progress — Language Dropdown (`feature/language-dropdown`)
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Snippets and commands pick their language from a dropdown (shadcn `select`) instead of a free-text input, in both the New item dialog and the drawer's edit form
+- The dropdown sits above the Content editor, and choosing a language re-highlights the Monaco editor right away as you type
+- "Plain text" option for no language (stored as empty, like today)
+- Existing items whose language isn't in the list (free text from before) keep it: it shows as an extra option and is saved unchanged
+- Server validation unchanged (language stays free text, max 50), so no migration
 
 ## Notes
+
+- Inline request, no spec
+- Language list and option helper in `src/lib/constants/code-languages.ts`, values chosen so `getMonacoLanguage` maps each one to a Monaco language id
+- `ItemLanguageField` (`src/components/items/`) used by `NewItemForm` and `ItemEditForm`; the edit form posts it through a hidden `language` input
+- 639 tests, lint and build pass; not checked in the browser yet (Playwright MCP wouldn't connect)
 
 <!-- Additional context, constraints, or details from spec -->
 

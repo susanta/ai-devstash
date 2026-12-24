@@ -10,6 +10,7 @@ import { FileUpload } from "@/components/items/FileUpload";
 import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
 import { ItemContentField } from "@/components/items/ItemContentField";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
+import { ItemLanguageField } from "@/components/items/ItemLanguageField";
 import { ItemTypePicker } from "@/components/items/ItemTypePicker";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
@@ -138,6 +139,16 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
           </Field>
         )}
 
+        {fields.language && (
+          <ItemLanguageField
+            formId={formId}
+            value={values.language}
+            onChange={(language) => setValue("language", language)}
+            disabled={isPending}
+            errors={fieldErrors.language}
+          />
+        )}
+
         <ItemContentField
           formId={formId}
           typeName={typeName}
@@ -147,12 +158,6 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
           readOnly={isPending}
           errors={fieldErrors.content}
         />
-
-        {fields.language && (
-          <Field id={`${formId}-language`} label="Language" errors={fieldErrors.language}>
-            <Input {...inputProps("language")} placeholder="typescript" />
-          </Field>
-        )}
 
         <Field id={`${formId}-tags`} label="Tags" errors={fieldErrors.tags} hint="Separate tags with commas.">
           <Input {...inputProps("tags")} placeholder="react, hooks" />

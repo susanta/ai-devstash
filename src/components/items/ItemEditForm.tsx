@@ -9,6 +9,7 @@ import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker"
 import { ItemContentField } from "@/components/items/ItemContentField";
 import { ItemDetailsList } from "@/components/items/ItemDrawerBody";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
+import { ItemLanguageField } from "@/components/items/ItemLanguageField";
 import { ItemTypeBadge } from "@/components/items/ItemTypeBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -97,6 +98,17 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
           <Textarea {...inputProps("description")} rows={2} />
         </Field>
 
+        {fields.language && (
+          <ItemLanguageField
+            formId={formId}
+            name="language"
+            value={values.language}
+            onChange={(language) => setValue("language", language)}
+            disabled={isSaving}
+            errors={fieldErrors.language}
+          />
+        )}
+
         <ItemContentField
           formId={formId}
           typeName={item.typeName}
@@ -107,12 +119,6 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
           readOnly={isSaving}
           errors={fieldErrors.content}
         />
-
-        {fields.language && (
-          <Field id={`${formId}-language`} label="Language" errors={fieldErrors.language}>
-            <Input {...inputProps("language")} placeholder="typescript" />
-          </Field>
-        )}
 
         {fields.url && (
           <Field id={`${formId}-url`} label="URL" errors={fieldErrors.url}>
