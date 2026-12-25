@@ -6,24 +6,17 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
-import { AiDescriptionButton } from "@/components/items/AiDescriptionButton";
-import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { FileUpload } from "@/components/items/FileUpload";
-import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
-import { ItemContentField } from "@/components/items/ItemContentField";
 import { ItemFormField as Field } from "@/components/items/ItemFormField";
-import { ItemLanguageField } from "@/components/items/ItemLanguageField";
+import { ItemFormFields } from "@/components/items/ItemFormFields";
 import { ItemTypePicker } from "@/components/items/ItemTypePicker";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { useDraftUpload } from "@/hooks/use-draft-upload";
 import { EMPTY_ITEM_FORM_VALUES, useItemFormValues } from "@/hooks/use-item-form-values";
 import { getItemTypeFields, type CreatableItemType } from "@/lib/constants/item-types";
 import { isUploadKind } from "@/lib/uploads";
-import { canGenerateDescription, canSuggestTags, toAutoTagInput, toDescriptionInput } from "@/lib/validations/ai";
-import { addTagToInput, createItemSchema, parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
+import { createItemSchema, parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
 import type { ItemFormValues, UploadedFile } from "@/types/item";
 
 /** Builds the action input; fields the chosen type doesn't have are sent as null. */
@@ -61,13 +54,12 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
   const [typeName, setTypeName] = useState<CreatableItemType>(defaultType);
   const [fieldErrors, setFieldErrors] = useState<CreateItemFieldErrors>({});
   const [collectionIds, setCollectionIds] = useState<string[]>([]);
-  const { values, setValue, inputProps } = useItemFormValues(EMPTY_ITEM_FORM_VALUES, {
+  const form = useItemFormValues(EMPTY_ITEM_FORM_VALUES, {
     formId,
     fieldErrors,
     readOnly: isPending,
   });
   const upload = useDraftUpload();
-  const fields = getItemTypeFields(typeName);
   const uploadKind = isUploadKind(typeName) ? typeName : null;
 
   function handleTypeChange(next: CreatableItemType) {
@@ -80,7 +72,7 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
     event.preventDefault();
     if (isPending || upload.uploading) return;
 
-    const input = toCreateItemInput(typeName, values, upload.file, collectionIds);
+    const input = toCreateItemInput(typeName, form.values, upload.file, collectionIds);
     const parsed = createItemSchema.safeParse(input);
     if (!parsed.success) {
       setFieldErrors(z.flattenError(parsed.error).fieldErrors);
@@ -128,72 +120,16 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
           </Field>
         )}
 
-        <Field id={`${formId}-title`} label="Title" errors={fieldErrors.title}>
-          <Input {...inputProps("title")} required autoFocus />
-        </Field>
-
-        <Field
-          id={`${formId}-description`}
-          label="Description"
-          errors={fieldErrors.description}
-          action={
-            <AiDescriptionButton
-              key={typeName}
-              getInput={() => toDescriptionInput(typeName, values, upload.file?.fileName)}
-              canGenerate={canGenerateDescription(typeName, values, upload.file?.fileName)}
-              hasDescription={Boolean(values.description.trim())}
-              onGenerated={(description) => setValue("description", description)}
-              disabled={isPending}
-            />
-          }
-        >
-          <Textarea {...inputProps("description")} rows={2} />
-        </Field>
-
-        {fields.url && (
-          <Field id={`${formId}-url`} label="URL" errors={fieldErrors.url}>
-            <Input {...inputProps("url")} type="url" placeholder="https://" required />
-          </Field>
-        )}
-
-        {fields.language && (
-          <ItemLanguageField
-            formId={formId}
-            value={values.language}
-            onChange={(language) => setValue("language", language)}
-            disabled={isPending}
-            errors={fieldErrors.language}
-          />
-        )}
-
-        <ItemContentField
+        <ItemFormFields
           formId={formId}
           typeName={typeName}
-          value={values.content}
-          language={values.language}
-          onChange={(content) => setValue("content", content)}
-          readOnly={isPending}
-          errors={fieldErrors.content}
-        />
-
-        <Field id={`${formId}-tags`} label="Tags" errors={fieldErrors.tags} hint="Separate tags with commas.">
-          <Input {...inputProps("tags")} placeholder="react, hooks" />
-        </Field>
-
-        <AiTagSuggestions
-          key={typeName}
-          getInput={() => toAutoTagInput(typeName, values)}
-          canSuggest={canSuggestTags(typeName, values)}
-          onAccept={(tag) => setValue("tags", addTagToInput(values.tags, tag))}
+          {...form}
+          fieldErrors={fieldErrors}
           disabled={isPending}
-        />
-
-        <ItemCollectionsPicker
-          id={`${formId}-collections`}
-          value={collectionIds}
-          onChange={setCollectionIds}
-          disabled={isPending}
-          errors={fieldErrors.collectionIds}
+          fileName={upload.file?.fileName}
+          collectionIds={collectionIds}
+          onCollectionsChange={setCollectionIds}
+          urlRequired
         />
       </div>
 

@@ -27,9 +27,10 @@ export function ItemCard({ item }: ItemCardProps) {
   );
 }
 
-export function ItemCardSkeleton() {
+/** Card-shaped placeholder; `className` adjusts the frame (the dashboard's Pinned cards have no left border). */
+export function ItemCardSkeleton({ className = "border-l-4" }: { className?: string }) {
   return (
-    <Card className="border-l-4 px-4">
+    <Card className={cn("px-4", className)}>
       <div className="flex items-start gap-3">
         <Skeleton className="size-8" />
         <div className="flex-1 space-y-2">

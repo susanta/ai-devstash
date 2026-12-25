@@ -15,6 +15,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { pluralize } from "@/lib/format";
 import { searchFilter } from "@/lib/search";
 import type { SearchCollection, SearchData, SearchItem } from "@/types/search";
 
@@ -101,7 +102,7 @@ function SearchResults({
               </span>
               <span className="min-w-0 flex-1 truncate">{collection.name}</span>
               <CommandShortcut className="shrink-0 font-mono tracking-normal">
-                {collection.itemCount} {collection.itemCount === 1 ? "item" : "items"}
+                {pluralize(collection.itemCount, "item")}
               </CommandShortcut>
             </CommandItem>
           ))}

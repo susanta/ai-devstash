@@ -1,24 +1,27 @@
 "use client";
 
-import { Crown, Loader2, Sparkles } from "lucide-react";
+import { Crown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useTransition } from "react";
 import { toast } from "sonner";
 
+import { AiIcon } from "@/components/items/AiIcon";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAiAccessState } from "@/hooks/use-ai-access";
+import { useAiRequest } from "@/hooks/use-ai-request";
 import { UPGRADE_PATH } from "@/lib/auth/routes";
+import type { ActionResult } from "@/types/action-result";
 
 export const AI_PRO_REQUIRED_MESSAGE = "AI features require Pro subscription";
 
-interface AiHeaderButtonProps {
+interface AiHeaderButtonProps<T> {
   label: string;
   pendingLabel: string;
   /** Tooltip for Pro users. */
   tooltip: string;
-  /** Runs the AI action and handles its result; errors it throws show a generic toast. */
-  run: () => Promise<void>;
+  /** Calls the AI action; a failed result shows its error, a thrown error shows `errorMessage`. */
+  request: () => Promise<ActionResult<T>>;
+  onSuccess: (data: T) => void;
   errorMessage: string;
 }
 
@@ -27,10 +30,17 @@ interface AiHeaderButtonProps {
  * while running); free users get a Crown with a tooltip, and a click offers the upgrade page
  * without calling the model. Nothing shows until access is known.
  */
-export function AiHeaderButton({ label, pendingLabel, tooltip, run, errorMessage }: AiHeaderButtonProps) {
+export function AiHeaderButton<T>({
+  label,
+  pendingLabel,
+  tooltip,
+  request,
+  onSuccess,
+  errorMessage,
+}: AiHeaderButtonProps<T>) {
   const router = useRouter();
   const access = useAiAccessState();
-  const [isPending, startTransition] = useTransition();
+  const { isPending, run } = useAiRequest(errorMessage);
 
   if (access === "loading") return null;
   const isPro = access === "available";
@@ -43,22 +53,10 @@ export function AiHeaderButton({ label, pendingLabel, tooltip, run, errorMessage
       });
       return;
     }
-    startTransition(async () => {
-      try {
-        await run();
-      } catch {
-        toast.error(errorMessage);
-      }
-    });
+    run(request, onSuccess);
   }
 
-  const icon = isPending ? (
-    <Loader2 className="animate-spin" aria-hidden />
-  ) : isPro ? (
-    <Sparkles className="text-prompt" aria-hidden />
-  ) : (
-    <Crown className="text-note" aria-hidden />
-  );
+  const icon = isPro || isPending ? <AiIcon pending={isPending} /> : <Crown className="text-note" aria-hidden />;
 
   return (
     <Tooltip>

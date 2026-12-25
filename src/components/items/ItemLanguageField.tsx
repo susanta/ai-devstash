@@ -1,7 +1,7 @@
 "use client";
 
 import { ItemFormField } from "@/components/items/ItemFormField";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { OptionSelect } from "@/components/shared/OptionSelect";
 import { getCodeLanguageOptions, toLanguageSelectValue } from "@/lib/constants/code-languages";
 
 interface ItemLanguageFieldProps {
@@ -22,28 +22,16 @@ export function ItemLanguageField({ formId, value, onChange, disabled, errors, n
 
   return (
     <ItemFormField id={id} label="Language" errors={errors}>
-      <Select
+      <OptionSelect
+        id={id}
         value={toLanguageSelectValue(value)}
-        items={options}
+        options={options}
+        onChange={(next) => onChange(next ?? "")}
         disabled={disabled}
-        onValueChange={(next) => onChange(next ?? "")}
-      >
-        <SelectTrigger
-          id={id}
-          className="w-full sm:w-56"
-          aria-invalid={errors?.length ? true : undefined}
-          aria-describedby={errors?.length ? `${id}-error` : undefined}
-        >
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value ?? "plaintext"} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        triggerClassName="w-full sm:w-56"
+        ariaInvalid={Boolean(errors?.length)}
+        ariaDescribedBy={errors?.length ? `${id}-error` : undefined}
+      />
       {name && <input type="hidden" name={name} value={value} />}
     </ItemFormField>
   );

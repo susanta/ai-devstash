@@ -1,12 +1,10 @@
 "use client";
 
-import { Loader2, Sparkles } from "lucide-react";
-import { useTransition } from "react";
-import { toast } from "sonner";
-
 import { generateDescription } from "@/actions/ai";
+import { AI_NEEDS_TEXT_HINT, AiIcon } from "@/components/items/AiIcon";
 import { Button } from "@/components/ui/button";
 import { useAiAccess } from "@/hooks/use-ai-access";
+import { useAiRequest } from "@/hooks/use-ai-request";
 import type { DescriptionInputValues } from "@/lib/validations/ai";
 
 const REQUEST_ERROR = "Could not generate a description. Please try again.";
@@ -34,27 +32,19 @@ export function AiDescriptionButton({
   disabled = false,
 }: AiDescriptionButtonProps) {
   const available = useAiAccess();
-  const [isPending, startTransition] = useTransition();
+  const { isPending, run } = useAiRequest(REQUEST_ERROR);
 
   if (!available) return null;
 
   function handleGenerate() {
-    startTransition(async () => {
-      try {
-        const result = await generateDescription(getInput());
-        if (!result.success) {
-          toast.error(result.error);
-          return;
-        }
-        onGenerated(result.data.description);
-      } catch {
-        toast.error(REQUEST_ERROR);
-      }
-    });
+    run(
+      () => generateDescription(getInput()),
+      (data) => onGenerated(data.description),
+    );
   }
 
   const title = !canGenerate
-    ? "Add a title or some content first"
+    ? AI_NEEDS_TEXT_HINT
     : hasDescription
       ? "Generate description (replaces the current one)"
       : "Generate description";
@@ -70,7 +60,7 @@ export function AiDescriptionButton({
       aria-busy={isPending || undefined}
       title={title}
     >
-      {isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles className="text-prompt" aria-hidden />}
+      <AiIcon pending={isPending} />
       {isPending ? "Generating…" : "Generate"}
     </Button>
   );

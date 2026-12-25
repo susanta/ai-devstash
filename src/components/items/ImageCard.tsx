@@ -1,10 +1,8 @@
-import { Pin, Star } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { TagList } from "@/components/dashboard/TagList";
 import { ImageThumbnail } from "@/components/items/ImageThumbnail";
+import { ItemCardFooter, ItemStatusMarks } from "@/components/items/ItemCardParts";
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
-import { formatShortDate } from "@/lib/dashboard";
 import type { DashboardItem } from "@/lib/db/items";
 
 interface ImageCardProps {
@@ -25,16 +23,10 @@ export function ImageCard({ item }: ImageCardProps) {
             )}
           </div>
           <div className="flex shrink-0 gap-1.5">
-            {item.isPinned && <Pin className="size-4 text-muted-foreground" />}
-            {item.isFavorite && <Star className="size-4 fill-note text-note" />}
+            <ItemStatusMarks item={item} />
           </div>
         </div>
-        <div className="mt-auto flex items-center justify-between gap-2 px-4">
-          <TagList tags={item.tags} />
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {formatShortDate(item.updatedAt)}
-          </span>
-        </div>
+        <ItemCardFooter item={item} className="mt-auto px-4" />
       </Card>
     </ItemDrawerTrigger>
   );

@@ -5,13 +5,12 @@ import {
   FileCog,
   FileSpreadsheet,
   FileText,
-  Pin,
-  Star,
   type LucideIcon,
 } from "lucide-react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { FileDownloadButton } from "@/components/items/FileDownloadButton";
+import { ItemStatusMarks } from "@/components/items/ItemCardParts";
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { formatShortDate } from "@/lib/dashboard";
 import type { DashboardItem } from "@/lib/db/items";
@@ -50,8 +49,7 @@ function FileRow({ item }: { item: DashboardItem }) {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <p className="truncate font-medium">{item.title}</p>
-                {item.isPinned && <Pin className="size-3.5 shrink-0 text-muted-foreground" />}
-                {item.isFavorite && <Star className="size-3.5 shrink-0 fill-note text-note" />}
+                <ItemStatusMarks item={item} size="sm" />
               </div>
               {item.fileName && (
                 <p className="truncate text-xs text-muted-foreground">{item.fileName}</p>

@@ -1,25 +1,24 @@
 "use client";
 
-import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
-import { useContext, useId, useState } from "react";
+import Editor, { type BeforeMount } from "@monaco-editor/react";
+import { useContext, useState } from "react";
 
-import { CodeExplainButton } from "@/components/items/CodeExplainButton";
-import { EditorCopyButton } from "@/components/items/EditorCopyButton";
-import { MarkdownPreview, TabButton } from "@/components/items/MarkdownEditor";
+import { CodeEditorHeader, type CodeEditorView } from "@/components/items/CodeEditorHeader";
+import { EditorFrame } from "@/components/items/EditorFrame";
+import { MarkdownPreview } from "@/components/items/MarkdownPreview";
 import { EditorPreferencesContext } from "@/components/settings/EditorPreferencesProvider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useEditorAutoHeight } from "@/hooks/use-editor-auto-height";
+import { useEditorTabIds } from "@/hooks/use-editor-tab-ids";
 import { DEFAULT_EDITOR_PREFERENCES, getEditorLineHeight } from "@/lib/editor-preferences";
 import { defineEditorThemes, EDITOR_THEME_CONFIGS } from "@/lib/editor-themes";
 import { ignoreMonacoCancellationLogs } from "@/lib/monaco-console";
 import { getMonacoLanguage } from "@/lib/monaco-language";
+import { getMonacoOptions } from "@/lib/monaco-options";
 import { cn } from "@/lib/utils";
 import type { ExplainCodeInputValues } from "@/lib/validations/ai";
 
-type View = "code" | "explain";
-
-const MAX_HEIGHT = 400;
 const EDIT_MIN_HEIGHT = 160;
-const PADDING = 12;
 
 interface CodeEditorProps {
   value: string;
@@ -43,22 +42,6 @@ const handleBeforeMount: BeforeMount = (monaco) => {
   defineEditorThemes(monaco);
 };
 
-/** Height before Monaco reports its own, so the editor doesn't jump on load. */
-function estimateHeight(value: string, minHeight: number, lineHeight: number): number {
-  const lines = value.split("\n").length;
-  return Math.min(Math.max(lines * lineHeight + PADDING * 2, minHeight), MAX_HEIGHT);
-}
-
-function WindowDots() {
-  return (
-    <div className="flex items-center gap-1.5" aria-hidden>
-      <span className="size-3 rounded-full bg-[#ff5f57]" />
-      <span className="size-3 rounded-full bg-[#febc2e]" />
-      <span className="size-3 rounded-full bg-[#28c840]" />
-    </div>
-  );
-}
-
 /** Monaco code editor in a macOS-style window, with language label and copy button. */
 export function CodeEditor({
   value,
@@ -71,81 +54,46 @@ export function CodeEditor({
   className,
   explain,
 }: CodeEditorProps) {
-  const baseId = useId();
+  const { tabId, panelId } = useEditorTabIds();
   const [explanation, setExplanation] = useState<string | null>(null);
-  const [view, setView] = useState<View>("code");
+  const [view, setView] = useState<CodeEditorView>("code");
   const showTabs = explanation !== null;
-  const activeView: View = showTabs ? view : "code";
-  const tabId = (v: View) => `${baseId}-${v}-tab`;
-  const panelId = (v: View) => `${baseId}-${v}-panel`;
+  const activeView: CodeEditorView = showTabs ? view : "code";
 
   // Falls back to the defaults outside the app shell's provider.
   const preferences = useContext(EditorPreferencesContext)?.preferences ?? DEFAULT_EDITOR_PREFERENCES;
   const theme = EDITOR_THEME_CONFIGS[preferences.theme];
-  const lineHeight = getEditorLineHeight(preferences.fontSize);
   const isDisplay = !onChange;
-  const minHeight = isDisplay ? 0 : EDIT_MIN_HEIGHT;
-  const [height, setHeight] = useState(() => estimateHeight(value, minHeight, lineHeight));
-
-  const handleMount: OnMount = (editor) => {
-    const resize = () =>
-      setHeight(Math.min(Math.max(editor.getContentHeight(), minHeight), MAX_HEIGHT));
-    editor.onDidContentSizeChange(resize);
-    resize();
-  };
+  const { height, handleMount } = useEditorAutoHeight(
+    value,
+    isDisplay ? 0 : EDIT_MIN_HEIGHT,
+    getEditorLineHeight(preferences.fontSize),
+  );
 
   return (
-    <div
-      className={cn(
-        "overflow-hidden rounded-lg border",
-        theme.bodyClassName,
-        invalid && "border-destructive ring-3 ring-destructive/20",
-        className,
-      )}
+    <EditorFrame
+      invalid={invalid}
+      className={className}
+      bodyClassName={theme.bodyClassName}
+      headerClassName={cn("px-3 py-2", theme.headerClassName)}
+      header={
+        <CodeEditorHeader
+          value={value}
+          language={language}
+          ariaLabel={ariaLabel}
+          showTabs={showTabs}
+          activeView={activeView}
+          onSelectView={setView}
+          tabId={tabId}
+          panelId={panelId}
+          explain={explain}
+          onExplained={(text) => {
+            setExplanation(text);
+            setView("explain");
+          }}
+        />
+      }
     >
-      <div
-        className={cn(
-          "flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2",
-          theme.headerClassName,
-        )}
-      >
-        <div className="flex items-center gap-3">
-          <WindowDots />
-          {showTabs && (
-            <div role="tablist" aria-label={`${ariaLabel} views`} className="flex items-center gap-1">
-              <TabButton
-                id={tabId("code")}
-                panelId={panelId("code")}
-                selected={activeView === "code"}
-                onSelect={() => setView("code")}
-              >
-                Code
-              </TabButton>
-              <TabButton
-                id={tabId("explain")}
-                panelId={panelId("explain")}
-                selected={activeView === "explain"}
-                onSelect={() => setView("explain")}
-              >
-                Explain
-              </TabButton>
-            </div>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-xs text-neutral-400">{language?.trim() || "text"}</span>
-          {explain && (
-            <CodeExplainButton
-              input={explain}
-              onExplained={(text) => {
-                setExplanation(text);
-                setView("explain");
-              }}
-            />
-          )}
-          <EditorCopyButton value={value} label="Copy code" />
-        </div>
-      </div>
       <div
         {...(showTabs && { role: "tabpanel", id: panelId("code"), "aria-labelledby": tabId("code") })}
         hidden={activeView !== "code"}
@@ -159,33 +107,7 @@ export function CodeEditor({
           onMount={handleMount}
           onChange={(next) => onChange?.(next ?? "")}
           loading={<Skeleton className="m-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] bg-white/5" />}
-          options={{
-            readOnly: isDisplay || readOnly,
-            domReadOnly: isDisplay || readOnly,
-            ariaLabel,
-            fontSize: preferences.fontSize,
-            lineHeight,
-            fontFamily: "var(--font-geist-mono), ui-monospace, monospace",
-            padding: { top: PADDING, bottom: PADDING },
-            minimap: { enabled: preferences.minimap },
-            scrollBeyondLastLine: false,
-            wordWrap: preferences.wordWrap ? "on" : "off",
-            lineNumbers: isDisplay ? "off" : "on",
-            folding: !isDisplay,
-            renderLineHighlight: isDisplay ? "none" : "line",
-            overviewRulerLanes: 0,
-            hideCursorInOverviewRuler: true,
-            contextmenu: !isDisplay,
-            automaticLayout: true,
-            tabSize: preferences.tabSize,
-            detectIndentation: false,
-            scrollbar: {
-              verticalScrollbarSize: 8,
-              horizontalScrollbarSize: 8,
-              useShadows: false,
-              alwaysConsumeMouseWheel: false,
-            },
-          }}
+          options={getMonacoOptions(preferences, { isDisplay, readOnly, ariaLabel })}
         />
       </div>
       {showTabs && activeView === "explain" && (
@@ -199,6 +121,6 @@ export function CodeEditor({
         </div>
       )}
       {name && <input type="hidden" name={name} value={value} />}
-    </div>
+    </EditorFrame>
   );
 }

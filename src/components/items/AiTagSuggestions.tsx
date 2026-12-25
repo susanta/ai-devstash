@@ -1,13 +1,15 @@
 "use client";
 
-import { Check, Loader2, Sparkles, X } from "lucide-react";
-import { useState, useTransition } from "react";
+import { Check, X } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
 
 import { generateAutoTags } from "@/actions/ai";
+import { AI_NEEDS_TEXT_HINT, AiIcon } from "@/components/items/AiIcon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useAiAccess } from "@/hooks/use-ai-access";
+import { useAiRequest } from "@/hooks/use-ai-request";
 import type { AutoTagInputValues } from "@/lib/validations/ai";
 
 const NO_SUGGESTIONS_MESSAGE = "No tag suggestions for this item. Try adding more detail.";
@@ -29,24 +31,18 @@ interface AiTagSuggestionsProps {
 export function AiTagSuggestions({ getInput, canSuggest, onAccept, disabled = false }: AiTagSuggestionsProps) {
   const available = useAiAccess();
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [isPending, startTransition] = useTransition();
+  const { isPending, run } = useAiRequest(REQUEST_ERROR);
 
   if (!available) return null;
 
   function handleSuggest() {
-    startTransition(async () => {
-      try {
-        const result = await generateAutoTags(getInput());
-        if (!result.success) {
-          toast.error(result.error);
-          return;
-        }
-        if (!result.data.tags.length) toast.info(NO_SUGGESTIONS_MESSAGE);
-        setSuggestions(result.data.tags);
-      } catch {
-        toast.error(REQUEST_ERROR);
-      }
-    });
+    run(
+      () => generateAutoTags(getInput()),
+      ({ tags }) => {
+        if (!tags.length) toast.info(NO_SUGGESTIONS_MESSAGE);
+        setSuggestions(tags);
+      },
+    );
   }
 
   function remove(tag: string) {
@@ -67,9 +63,9 @@ export function AiTagSuggestions({ getInput, canSuggest, onAccept, disabled = fa
         onClick={handleSuggest}
         disabled={disabled || isPending || !canSuggest}
         aria-busy={isPending || undefined}
-        title={canSuggest ? undefined : "Add a title or some content first"}
+        title={canSuggest ? undefined : AI_NEEDS_TEXT_HINT}
       >
-        {isPending ? <Loader2 className="animate-spin" aria-hidden /> : <Sparkles className="text-prompt" aria-hidden />}
+        <AiIcon pending={isPending} />
         {isPending ? "Suggesting…" : "Suggest tags"}
       </Button>
 

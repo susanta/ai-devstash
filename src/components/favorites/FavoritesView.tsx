@@ -7,8 +7,8 @@ import { Star } from "lucide-react";
 import { CollectionGrid } from "@/components/collections/CollectionCard";
 import { CollectionItemGroups } from "@/components/collections/CollectionItemGroups";
 import { ItemGrid } from "@/components/items/ItemGrid";
+import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { FavoriteCollection } from "@/lib/db/collections";
 import type { DashboardItem } from "@/lib/db/items";
 import {
@@ -21,10 +21,7 @@ import {
   sortFavoriteCollections,
   sortFavoriteItems,
 } from "@/lib/favorites-sort";
-
-function pluralize(count: number, word: string): string {
-  return `${count} ${count === 1 ? word : `${word}s`}`;
-}
+import { pluralize } from "@/lib/format";
 
 export function FavoritesHeader({ children }: { children: React.ReactNode }) {
   return (
@@ -46,6 +43,8 @@ function SectionHeading({ title, count }: { title: string; count: number }) {
   );
 }
 
+const SORT_OPTIONS = FAVORITES_SORTS.map((sort) => ({ value: sort, label: FAVORITES_SORT_LABELS[sort] }));
+
 interface SortSelectProps {
   value: FavoritesSort;
   onChange: (sort: FavoritesSort) => void;
@@ -59,24 +58,14 @@ function SortSelect({ value, onChange }: SortSelectProps) {
       <Label htmlFor={id} className="hidden text-muted-foreground sm:inline">
         Sort by
       </Label>
-      <Select
+      <OptionSelect
+        id={id}
         value={value}
-        items={FAVORITES_SORTS.map((sort) => ({ value: sort, label: FAVORITES_SORT_LABELS[sort] }))}
-        onValueChange={(next) => {
-          if (next !== null && next !== value) onChange(next);
-        }}
-      >
-        <SelectTrigger id={id} aria-label="Sort favorites by" className="w-24">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {FAVORITES_SORTS.map((sort) => (
-            <SelectItem key={sort} value={sort}>
-              {FAVORITES_SORT_LABELS[sort]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        options={SORT_OPTIONS}
+        onChange={onChange}
+        triggerClassName="w-24"
+        ariaLabel="Sort favorites by"
+      />
     </div>
   );
 }

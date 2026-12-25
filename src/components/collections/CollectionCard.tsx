@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ITEM_TYPE_RING_COLORS } from "@/lib/constants/item-types";
 import type { CollectionSummary } from "@/lib/db/collections";
+import { pluralize } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // 1 column on mobile, 2 from sm, 3 from xl; shared by the dashboard and /collections.
@@ -51,7 +52,7 @@ export function CollectionCard({ collection }: { collection: CollectionSummary }
           ))}
         </div>
         <span className="font-mono text-xs text-muted-foreground">
-          {collection.itemCount} {collection.itemCount === 1 ? "item" : "items"}
+          {pluralize(collection.itemCount, "item")}
         </span>
       </div>
     </Card>

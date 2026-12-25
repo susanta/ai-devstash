@@ -1,20 +1,29 @@
 "use client";
 
-import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { optimizePrompt } from "@/actions/ai";
 import { savePromptContent } from "@/actions/items";
 import { AiHeaderButton } from "@/components/items/AiHeaderButton";
 import { EditorCopyButton } from "@/components/items/EditorCopyButton";
-import { MarkdownPreview, TabButton } from "@/components/items/MarkdownEditor";
-import { Button } from "@/components/ui/button";
+import { EditorFrame } from "@/components/items/EditorFrame";
+import { EditorTabs, type EditorTab } from "@/components/items/EditorTabs";
+import { MarkdownPreview } from "@/components/items/MarkdownPreview";
+import { OptimizedPromptActions } from "@/components/items/OptimizedPromptActions";
+import { PromptChangesList } from "@/components/items/PromptChangesList";
+import { useEditorTabIds } from "@/hooks/use-editor-tab-ids";
 import type { PromptOptimization } from "@/types/ai";
 import type { ItemDetail } from "@/types/item";
 
 type View = "original" | "optimized";
+
+const PREVIEW_TABS: readonly EditorTab<View>[] = [{ value: "original", label: "Preview" }];
+const COMPARE_TABS: readonly EditorTab<View>[] = [
+  { value: "original", label: "Original" },
+  { value: "optimized", label: "Optimized" },
+];
 
 const ALREADY_GOOD_MESSAGE = "Already looks good. No changes suggested.";
 const SAVE_ERROR = "Could not save the prompt. Please try again.";
@@ -32,25 +41,18 @@ interface PromptContentViewProps {
  */
 export function PromptContentView({ item, onSaved }: PromptContentViewProps) {
   const router = useRouter();
-  const baseId = useId();
+  const { tabId, panelId } = useEditorTabIds();
   const [optimization, setOptimization] = useState<PromptOptimization | null>(null);
   const [view, setView] = useState<View>("original");
   const [isSaving, startSaving] = useTransition();
   const activeView: View = optimization ? view : "original";
-  const tabId = (v: View) => `${baseId}-${v}-tab`;
-  const panelId = `${baseId}-panel`;
 
-  async function runOptimize() {
-    const result = await optimizePrompt({ title: item.title, content: item.content });
-    if (!result.success) {
-      toast.error(result.error);
-      return;
-    }
-    if (result.data.unchanged) {
+  function showOptimization(result: PromptOptimization) {
+    if (result.unchanged) {
       toast.success(ALREADY_GOOD_MESSAGE);
       return;
     }
-    setOptimization(result.data);
+    setOptimization(result);
     setView("optimized");
   }
 
@@ -77,73 +79,44 @@ export function PromptContentView({ item, onSaved }: PromptContentViewProps) {
     });
   }
 
-  const shownText = activeView === "optimized" && optimization ? optimization.prompt : item.content;
+  const showOptimized = activeView === "optimized" && optimization !== null;
+  const shownText = showOptimized ? optimization.prompt : item.content;
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-[#1e1e1e]">
-      <div className="flex items-center justify-between gap-3 border-b border-white/10 bg-[#2d2d2d] px-2 py-1.5">
-        <div role="tablist" aria-label={`${item.title} content`} className="flex items-center gap-1">
-          <TabButton
-            id={tabId("original")}
-            panelId={panelId}
-            selected={activeView === "original"}
-            onSelect={optimization ? () => setView("original") : undefined}
-          >
-            {optimization ? "Original" : "Preview"}
-          </TabButton>
-          {optimization && (
-            <TabButton
-              id={tabId("optimized")}
-              panelId={panelId}
-              selected={activeView === "optimized"}
-              onSelect={() => setView("optimized")}
-            >
-              Optimized
-            </TabButton>
-          )}
-        </div>
-        <div className="flex items-center gap-1">
-          <AiHeaderButton
-            label="Optimize"
-            pendingLabel="Optimizing…"
-            tooltip="Optimize this prompt with AI"
-            run={runOptimize}
-            errorMessage="Could not optimize this prompt. Please try again."
+    <EditorFrame
+      header={
+        <>
+          <EditorTabs
+            tabs={optimization ? COMPARE_TABS : PREVIEW_TABS}
+            active={activeView}
+            onSelect={optimization ? setView : undefined}
+            ariaLabel={`${item.title} content`}
+            tabId={tabId}
+            panelId={() => panelId()}
           />
-          <EditorCopyButton value={shownText} label="Copy prompt" />
-        </div>
-      </div>
-
-      <div role="tabpanel" id={panelId} aria-labelledby={tabId(activeView)}>
+          <div className="flex items-center gap-1">
+            <AiHeaderButton
+              label="Optimize"
+              pendingLabel="Optimizing…"
+              tooltip="Optimize this prompt with AI"
+              request={() => optimizePrompt({ title: item.title, content: item.content })}
+              onSuccess={showOptimization}
+              errorMessage="Could not optimize this prompt. Please try again."
+            />
+            <EditorCopyButton value={shownText} label="Copy prompt" />
+          </div>
+        </>
+      }
+    >
+      <div role="tabpanel" id={panelId()} aria-labelledby={tabId(activeView)}>
         <div className="scrollbar-editor max-h-100 overflow-y-auto p-4">
-          {activeView === "optimized" && optimization?.changes.length ? (
-            <div className="mb-4 rounded-md border border-white/10 bg-white/[0.03] p-3">
-              <p className="text-xs font-medium tracking-wider text-neutral-400 uppercase">What changed</p>
-              <ul className="mt-2 space-y-1 text-sm text-neutral-200">
-                {optimization.changes.map((change) => (
-                  <li key={change} className="flex gap-2">
-                    <Check className="mt-0.5 size-3.5 shrink-0 text-prompt" aria-hidden />
-                    <span>{change}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          {showOptimized && <PromptChangesList changes={optimization.changes} />}
           <MarkdownPreview value={shownText} />
         </div>
-
         {optimization && (
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-white/10 bg-[#2d2d2d] px-3 py-2">
-            <p className="mr-auto text-xs text-neutral-400">Use the optimized prompt for this item?</p>
-            <Button type="button" variant="ghost" size="sm" onClick={discard} disabled={isSaving}>
-              Discard
-            </Button>
-            <Button type="button" size="sm" onClick={acceptOptimized} disabled={isSaving}>
-              {isSaving ? "Saving…" : "Use optimized prompt"}
-            </Button>
-          </div>
+          <OptimizedPromptActions isSaving={isSaving} onDiscard={discard} onAccept={acceptOptimized} />
         )}
       </div>
-    </div>
+    </EditorFrame>
   );
 }

@@ -3,9 +3,9 @@
 import { useId, type ReactNode } from "react";
 
 import { useEditorPreferences } from "@/components/settings/EditorPreferencesProvider";
+import { OptionSelect } from "@/components/shared/OptionSelect";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -50,24 +50,13 @@ function PreferenceSelect<T extends string | number>({
   onChange,
 }: PreferenceSelectProps<T>) {
   return (
-    <Select
+    <OptionSelect
+      id={id}
       value={value}
-      items={options.map((option) => ({ value: option, label: formatLabel(option) }))}
-      onValueChange={(next) => {
-        if (next !== null && next !== value) onChange(next as T);
-      }}
-    >
-      <SelectTrigger id={id} className="w-36">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {options.map((option) => (
-          <SelectItem key={option} value={option}>
-            {formatLabel(option)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      options={options.map((option) => ({ value: option, label: formatLabel(option) }))}
+      onChange={onChange}
+      triggerClassName="w-36"
+    />
   );
 }
 

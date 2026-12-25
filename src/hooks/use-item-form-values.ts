@@ -51,3 +51,6 @@ export function useItemFormValues(
 
   return { values, setValue, inputProps };
 }
+
+/** What `useItemFormValues` returns, for components that render the shared item fields. */
+export type ItemFormControls = ReturnType<typeof useItemFormValues>;

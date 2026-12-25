@@ -1,7 +1,7 @@
 import { Pin } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import { SectionHeader } from "@/components/dashboard/SectionHeader";
+import { ItemCardSkeleton } from "@/components/items/ItemCard";
 import { ItemCardFooter, ItemCardHeader, ItemPreview } from "@/components/items/ItemCardParts";
 import { ItemDrawerTrigger } from "@/components/items/ItemDrawerTrigger";
 import { ITEM_TYPE_RING_COLORS } from "@/lib/constants/item-types";
@@ -45,16 +45,7 @@ export function PinnedItemsSkeleton() {
       <SectionHeader title="Pinned" icon={Pin} />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {Array.from({ length: 2 }, (_, i) => (
-          <Card key={i} className="px-4">
-            <div className="flex items-start gap-3">
-              <Skeleton className="size-8" />
-              <div className="flex-1 space-y-2">
-                <Skeleton className="h-4 w-1/2" />
-                <Skeleton className="h-3 w-3/4" />
-              </div>
-            </div>
-            <Skeleton className="h-24 w-full" />
-          </Card>
+          <ItemCardSkeleton key={i} className="" />
         ))}
       </div>
     </section>

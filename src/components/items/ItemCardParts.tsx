@@ -7,6 +7,23 @@ import { formatShortDate } from "@/lib/dashboard";
 import type { DashboardItem } from "@/lib/db/items";
 import { cn } from "@/lib/utils";
 
+interface ItemStatusMarksProps {
+  item: Pick<DashboardItem, "isPinned" | "isFavorite">;
+  /** `sm` for list rows, `md` for cards. */
+  size?: "sm" | "md";
+}
+
+/** Pin and favorite icons for an item that is pinned or favorited (display only). */
+export function ItemStatusMarks({ item, size = "md" }: ItemStatusMarksProps) {
+  const iconSize = size === "sm" ? "size-3.5 shrink-0" : "size-4";
+  return (
+    <>
+      {item.isPinned && <Pin className={cn(iconSize, "text-muted-foreground")} />}
+      {item.isFavorite && <Star className={cn(iconSize, "fill-note text-note")} />}
+    </>
+  );
+}
+
 interface ItemCardHeaderProps {
   item: DashboardItem;
 }
@@ -22,8 +39,7 @@ export function ItemCardHeader({ item }: ItemCardHeaderProps) {
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         {item.canCopy && <CardCopyButton itemId={item.id} title={item.title} />}
-        {item.isPinned && <Pin className="size-4 text-muted-foreground" />}
-        {item.isFavorite && <Star className="size-4 fill-note text-note" />}
+        <ItemStatusMarks item={item} />
       </div>
     </div>
   );
@@ -49,9 +65,9 @@ export function ItemPreview({ preview, className }: { preview: string | null; cl
 }
 
 /** Tags and last-updated date along the bottom of an item card. */
-export function ItemCardFooter({ item }: { item: DashboardItem }) {
+export function ItemCardFooter({ item, className }: { item: DashboardItem; className?: string }) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className={cn("flex items-center justify-between gap-2", className)}>
       <TagList tags={item.tags} />
       <span className="shrink-0 text-xs text-muted-foreground">{formatShortDate(item.updatedAt)}</span>
     </div>
