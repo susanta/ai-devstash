@@ -40,6 +40,7 @@ import {
   setItemFavorite,
   setItemPin,
   updateItem,
+  updatePromptContent,
 } from "@/lib/db/items";
 
 const ITEM_ROW = {
@@ -404,6 +405,31 @@ describe("setItemPin", () => {
     mocks.prisma.item.updateMany.mockResolvedValue({ count: 0 });
 
     expect(await setItemPin("user-1", "someone-elses-item", false)).toBe(false);
+  });
+});
+
+describe("updatePromptContent", () => {
+  it("updates only the content of the user's own prompt item and returns it", async () => {
+    mocks.prisma.item.updateMany.mockResolvedValue({ count: 1 });
+    mocks.prisma.item.findFirst.mockResolvedValue(ITEM_ROW);
+
+    const result = await updatePromptContent("user-1", "item-1", "You are a reviewer.");
+
+    expect(mocks.prisma.item.updateMany).toHaveBeenCalledWith({
+      where: { id: "item-1", userId: "user-1", itemType: { name: "prompt" } },
+      data: { content: "You are a reviewer." },
+    });
+    expect(mocks.prisma.item.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: "item-1", userId: "user-1" } }),
+    );
+    expect(result).toMatchObject({ id: "item-1" });
+  });
+
+  it("returns null without reading when nothing matched (missing, not theirs or not a prompt)", async () => {
+    mocks.prisma.item.updateMany.mockResolvedValue({ count: 0 });
+
+    expect(await updatePromptContent("user-1", "snippet-1", "x")).toBeNull();
+    expect(mocks.prisma.item.findFirst).not.toHaveBeenCalled();
   });
 });
 

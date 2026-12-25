@@ -29,6 +29,9 @@ function dedupe(values: string[]): string[] {
   return [...new Set(values)];
 }
 
+/** New content for a prompt item (an accepted AI optimization): trimmed, not blank, within the content limit. */
+export const promptContentSchema = z.string().trim().min(1).max(ITEM_CONTENT_MAX_LENGTH);
+
 export const updateItemSchema = z.object({
   title: z
     .string()

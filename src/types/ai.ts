@@ -9,4 +9,13 @@ export type DescriptionResult = { success: true; data: { description: string } }
 
 export type ExplainCodeResult = { success: true; data: { explanation: string } } | AiFailure;
 
+/** An optimized prompt; `unchanged` when it matches the original, so there's nothing to offer. */
+export interface PromptOptimization {
+  prompt: string;
+  changes: string[];
+  unchanged: boolean;
+}
+
+export type OptimizePromptResult = { success: true; data: PromptOptimization } | AiFailure;
+
 export type AiAccessResult = { success: true; data: { available: boolean } } | { success: false; error: string };

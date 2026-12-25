@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   getItemCopyText: vi.fn(),
   setItemFavorite: vi.fn(),
   setItemPin: vi.fn(),
+  updatePromptContent: vi.fn(),
   deleteFromR2: vi.fn(),
   areCollectionsOwnedBy: vi.fn(),
   getItemLimitError: vi.fn(),
@@ -31,12 +32,14 @@ vi.mock("@/lib/db/items", () => ({
   getItemCopyText: mocks.getItemCopyText,
   setItemFavorite: mocks.setItemFavorite,
   setItemPin: mocks.setItemPin,
+  updatePromptContent: mocks.updatePromptContent,
 }));
 
 import {
   createItem,
   deleteItem,
   getItemCopyText,
+  savePromptContent,
   setItemFavorite,
   toggleItemPin,
   updateItem,
@@ -715,6 +718,55 @@ describe("getItemCopyText", () => {
     const result = await getItemCopyText("item-1");
 
     expect(result).toEqual({ success: false, error: "Could not copy this item. Please try again." });
+  });
+});
+
+describe("savePromptContent", () => {
+  const SIGNED_OUT = { success: false, error: "You need to be signed in to do that." };
+  const NOT_FOUND = { success: false, error: "This item no longer exists." };
+  const INVALID = { success: false, error: "The prompt can't be empty or longer than 100,000 characters." };
+
+  beforeEach(() => {
+    signInAs("user-1");
+    mocks.updatePromptContent.mockResolvedValue(UPDATED_ITEM);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("refuses when signed out or with a revoked session", async () => {
+    signInAs(null);
+    expect(await savePromptContent("item-1", "You are a reviewer.")).toEqual(SIGNED_OUT);
+    signInWithRevokedSession();
+    expect(await savePromptContent("item-1", "You are a reviewer.")).toEqual(SIGNED_OUT);
+    expect(mocks.updatePromptContent).not.toHaveBeenCalled();
+  });
+
+  it("refuses an empty item id and blank or oversized content without touching the database", async () => {
+    expect(await savePromptContent("", "You are a reviewer.")).toEqual(NOT_FOUND);
+    expect(await savePromptContent("item-1", "   ")).toEqual(INVALID);
+    expect(await savePromptContent("item-1", "x".repeat(100_001))).toEqual(INVALID);
+    expect(await savePromptContent("item-1", 42 as unknown as string)).toEqual(INVALID);
+    expect(mocks.updatePromptContent).not.toHaveBeenCalled();
+  });
+
+  it("saves the trimmed content for the user's item and returns it", async () => {
+    expect(await savePromptContent("item-1", "  You are a reviewer.  ")).toEqual({
+      success: true,
+      data: UPDATED_ITEM,
+    });
+    expect(mocks.updatePromptContent).toHaveBeenCalledWith("user-1", "item-1", "You are a reviewer.");
+  });
+
+  it("refuses items that are missing, not the user's or not prompts", async () => {
+    mocks.updatePromptContent.mockResolvedValue(null);
+    expect(await savePromptContent("snippet-1", "You are a reviewer.")).toEqual(NOT_FOUND);
+  });
+
+  it("returns a generic error when the database fails", async () => {
+    mocks.updatePromptContent.mockRejectedValue(new Error("db down"));
+    expect(await savePromptContent("item-1", "You are a reviewer.")).toEqual({
+      success: false,
+      error: "Could not save your changes. Please try again.",
+    });
   });
 });
 

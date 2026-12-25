@@ -341,6 +341,24 @@ export async function updateItem(userId: string, itemId: string, data: ItemUpdat
   return toItemDetail(item);
 }
 
+/**
+ * Replaces a prompt item's content (an accepted AI optimization) and returns the updated item.
+ * Null when the item is missing, not the user's or not a prompt.
+ */
+export async function updatePromptContent(
+  userId: string,
+  itemId: string,
+  content: string,
+): Promise<ItemDetail | null> {
+  const { count } = await prisma.item.updateMany({
+    where: { id: itemId, userId, itemType: { name: "prompt" } },
+    data: { content },
+  });
+  if (count === 0) return null;
+  const item = await prisma.item.findFirst({ where: { id: itemId, userId }, select: itemDetailSelect });
+  return item ? toItemDetail(item) : null;
+}
+
 export interface ItemCreate extends ItemUpdate {
   /** Name of a system item type, e.g. "snippet". */
   typeName: string;

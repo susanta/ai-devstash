@@ -7,6 +7,7 @@ import { TagList } from "@/components/dashboard/TagList";
 import { CodeEditor } from "@/components/items/CodeEditor";
 import { ItemFileContent } from "@/components/items/ItemFileContent";
 import { MarkdownEditor } from "@/components/items/MarkdownEditor";
+import { PromptContentView } from "@/components/items/PromptContentView";
 import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getItemTypeFields } from "@/lib/constants/item-types";
@@ -29,7 +30,13 @@ function DrawerSection({ title, children }: { title: string; children: ReactNode
   );
 }
 
-function ItemContent({ item }: { item: ItemDetail }) {
+interface ItemContentProps {
+  item: ItemDetail;
+  /** Called with the updated item when content changes from the read view (an optimized prompt). */
+  onContentSaved?: (item: ItemDetail) => void;
+}
+
+function ItemContent({ item, onContentSaved }: ItemContentProps) {
   if (item.contentType === "URL" && item.url) {
     if (!isSafeHttpUrl(item.url)) {
       return (
@@ -66,6 +73,15 @@ function ItemContent({ item }: { item: ItemDetail }) {
               ? { typeName: item.typeName, title: item.title, language: item.language, content: item.content }
               : undefined
           }
+        />
+      );
+    }
+    if (item.typeName === "prompt") {
+      return (
+        <PromptContentView
+          key={`${item.id}-${item.updatedAt}`}
+          item={{ ...item, content: item.content }}
+          onSaved={onContentSaved}
         />
       );
     }
@@ -123,7 +139,7 @@ export function ItemDetailsList({ item, showLanguage = true }: { item: ItemDetai
   );
 }
 
-export function ItemDrawerBody({ item }: { item: ItemDetail }) {
+export function ItemDrawerBody({ item, onContentSaved }: ItemContentProps) {
   return (
     <div className="flex flex-col gap-6 p-6">
       <header className="space-y-1">
@@ -131,7 +147,7 @@ export function ItemDrawerBody({ item }: { item: ItemDetail }) {
         {item.description && <SheetDescription>{item.description}</SheetDescription>}
       </header>
 
-      <ItemContent item={item} />
+      <ItemContent item={item} onContentSaved={onContentSaved} />
 
       {item.tags.length > 0 && (
         <DrawerSection title="Tags">

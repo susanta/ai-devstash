@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   requestAutoTags: vi.fn(),
   requestDescription: vi.fn(),
   requestExplanation: vi.fn(),
+  requestPromptOptimization: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ getSessionUserId: mocks.getSessionUserId }));
@@ -25,8 +26,9 @@ vi.mock("@/lib/ai/auto-tags", async (importOriginal) => ({
 }));
 vi.mock("@/lib/ai/description", () => ({ requestDescription: mocks.requestDescription }));
 vi.mock("@/lib/ai/explain", () => ({ requestExplanation: mocks.requestExplanation }));
+vi.mock("@/lib/ai/optimize-prompt", () => ({ requestPromptOptimization: mocks.requestPromptOptimization }));
 
-import { explainCode, generateAutoTags, generateDescription, getAiAccess } from "@/actions/ai";
+import { explainCode, generateAutoTags, generateDescription, getAiAccess, optimizePrompt } from "@/actions/ai";
 import { AI_BUSY_ERROR, AI_UNAVAILABLE_ERROR } from "@/lib/ai/errors";
 import type { AutoTagInputValues, DescriptionInputValues } from "@/lib/validations/ai";
 
@@ -295,6 +297,84 @@ describe("explainCode", () => {
     const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
     expect(logged).toContain("user-1");
     expect(logged).not.toContain("git reset");
+  });
+});
+
+describe("optimizePrompt", () => {
+  const PROMPT_INPUT = { title: "Support reply", content: "Write a reply to {{customer_name}}." };
+  const OPTIMIZATION = { prompt: "You are a support agent.", changes: ["Added a role"], unchanged: false };
+
+  beforeEach(() => {
+    mocks.requestPromptOptimization.mockResolvedValue(OPTIMIZATION);
+  });
+
+  it("refuses when not signed in, without calling the model", async () => {
+    mocks.getSessionUserId.mockResolvedValue(null);
+    await expect(optimizePrompt(PROMPT_INPUT)).resolves.toMatchObject({ success: false, code: "not_signed_in" });
+    expect(mocks.requestPromptOptimization).not.toHaveBeenCalled();
+  });
+
+  it("refuses users without Pro access, before the rate limit", async () => {
+    mocks.hasProAccess.mockResolvedValue(false);
+    await expect(optimizePrompt(PROMPT_INPUT)).resolves.toMatchObject({ success: false, code: "pro_required" });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.requestPromptOptimization).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the plan can't be read", async () => {
+    mocks.hasProAccess.mockRejectedValue(new Error("db down"));
+    await expect(optimizePrompt(PROMPT_INPUT)).resolves.toMatchObject({ success: false, code: "unavailable" });
+  });
+
+  it("shares the ai rate limit", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: Date.now() + 300_000 });
+    await expect(optimizePrompt(PROMPT_INPUT)).resolves.toMatchObject({ success: false, code: "rate_limited" });
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith("ai", "user-1");
+    expect(mocks.requestPromptOptimization).not.toHaveBeenCalled();
+  });
+
+  it("asks for prompt text when the content is blank", async () => {
+    await expect(optimizePrompt({ title: "x", content: "  " })).resolves.toEqual({
+      success: false,
+      error: "Add some prompt text first.",
+      code: "invalid_input",
+    });
+    expect(mocks.requestPromptOptimization).not.toHaveBeenCalled();
+  });
+
+  it("refuses prompts over 8,000 characters instead of shortening them", async () => {
+    await expect(optimizePrompt({ title: "", content: "x".repeat(8_001) })).resolves.toEqual({
+      success: false,
+      error: "This prompt is too long to optimize (8,000 characters max).",
+      code: "invalid_input",
+    });
+    expect(mocks.requestPromptOptimization).not.toHaveBeenCalled();
+  });
+
+  it("returns the optimization", async () => {
+    await expect(optimizePrompt(PROMPT_INPUT)).resolves.toEqual({ success: true, data: OPTIMIZATION });
+    expect(mocks.requestPromptOptimization).toHaveBeenCalledWith(PROMPT_INPUT);
+  });
+
+  it("fails with a retry hint when the model gives nothing usable", async () => {
+    mocks.requestPromptOptimization.mockResolvedValue(null);
+    await expect(optimizePrompt(PROMPT_INPUT)).resolves.toEqual({
+      success: false,
+      error: "Couldn't optimize this prompt. Please try again.",
+      code: "unavailable",
+    });
+  });
+
+  it("maps AI errors to a friendly message and logs without the prompt", async () => {
+    mocks.requestPromptOptimization.mockRejectedValue(new Error("GEMINI_API_KEY is not set"));
+    await expect(optimizePrompt(PROMPT_INPUT)).resolves.toEqual({
+      success: false,
+      error: AI_UNAVAILABLE_ERROR,
+      code: "unavailable",
+    });
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain("user-1");
+    expect(logged).not.toContain("customer_name");
   });
 });
 

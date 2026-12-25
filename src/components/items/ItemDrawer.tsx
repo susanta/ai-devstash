@@ -149,7 +149,7 @@ export function ItemDrawer({
             <div className="flex-1 overflow-y-auto">
               {state.status === "loading" && <ItemDrawerBodySkeleton />}
               {state.status === "error" && <ItemDrawerError message={state.message} onRetry={onRetry} />}
-              {state.status === "ready" && <ItemDrawerBody item={state.item} />}
+              {state.status === "ready" && <ItemDrawerBody item={state.item} onContentSaved={onSaved} />}
             </div>
           </>
         )}

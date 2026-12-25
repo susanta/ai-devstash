@@ -14,6 +14,7 @@ import {
   setItemFavorite as setItemFavoriteInDb,
   setItemPin as setItemPinInDb,
   updateItem as updateItemInDb,
+  updatePromptContent as updatePromptContentInDb,
   type ItemUpdate,
 } from "@/lib/db/items";
 import { deleteFromR2 } from "@/lib/r2";
@@ -21,6 +22,7 @@ import { UPLOAD_RULES, getFileExtension, isUploadKind, isUserUploadKey } from "@
 import {
   createItemSchema,
   formDataToUpdateItemInput,
+  promptContentSchema,
   updateItemSchema,
   type CreateItemInput,
   type UpdateItemData,
@@ -43,6 +45,7 @@ const UPDATE_ITEM_ERROR = "Could not save your changes. Please try again.";
 const DELETE_ITEM_ERROR = "Could not delete this item. Please try again.";
 const FAVORITE_ITEM_ERROR = "Could not update this favorite. Please try again.";
 const PIN_ITEM_ERROR = "Could not update this pin. Please try again.";
+const INVALID_PROMPT_CONTENT_ERROR = "The prompt can't be empty or longer than 100,000 characters.";
 const CREATE_ITEM_ERROR = "Could not create this item. Please try again.";
 const INVALID_UPLOAD_ERROR = "Upload the file again.";
 const INVALID_COLLECTIONS_ERROR = "Some collections no longer exist. Choose them again.";
@@ -232,6 +235,28 @@ export async function toggleItemPin(itemId: string, isPinned: boolean): Promise<
   } catch (error) {
     console.error("Pin item failed", error);
     return { success: false, error: PIN_ITEM_ERROR };
+  }
+}
+
+/**
+ * Saves new content for one of the user's prompt items, from the drawer after the user accepts an
+ * AI-optimized prompt. Returns the updated item; other types and other users' items are refused.
+ */
+export async function savePromptContent(itemId: string, content: string): Promise<UpdateItemResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
+
+  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+  const parsed = promptContentSchema.safeParse(content);
+  if (!parsed.success) return { success: false, error: INVALID_PROMPT_CONTENT_ERROR };
+
+  try {
+    const item = await updatePromptContentInDb(userId, itemId, parsed.data);
+    if (!item) return { success: false, error: NOT_FOUND_ERROR };
+    return { success: true, data: item };
+  } catch (error) {
+    console.error("Save prompt content failed", error);
+    return { success: false, error: UPDATE_ITEM_ERROR };
   }
 }
 

@@ -80,6 +80,18 @@ export const explainCodeInputSchema = z.object({
 export type ExplainCodeInput = z.infer<typeof explainCodeInputSchema>;
 export type ExplainCodeInputValues = z.input<typeof explainCodeInputSchema>;
 
+/** Longest prompt the optimizer accepts; longer ones are refused rather than cut and shortened. */
+export const OPTIMIZE_PROMPT_MAX_CHARS = 8_000;
+
+/** A saved prompt item, sent from the drawer for optimization. */
+export const optimizePromptInputSchema = z.object({
+  title: z.string().trim().max(ITEM_TITLE_MAX_LENGTH).default(""),
+  content: z.string().refine((value) => value.trim().length > 0),
+});
+
+export type OptimizePromptInput = z.infer<typeof optimizePromptInputSchema>;
+export type OptimizePromptInputValues = z.input<typeof optimizePromptInputSchema>;
+
 /** Longest file name sent for a description. */
 export const AI_FILE_NAME_MAX_LENGTH = 255;
 

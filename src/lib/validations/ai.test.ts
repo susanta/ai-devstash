@@ -9,6 +9,7 @@ import {
   hasDescribableText,
   isExplainableItemType,
   hasTaggableText,
+  optimizePromptInputSchema,
   toAutoTagInput,
   toDescriptionInput,
 } from "@/lib/validations/ai";
@@ -142,6 +143,17 @@ describe("hasDescribableText / canGenerateDescription", () => {
 
   it("ignores fields the type doesn't have", () => {
     expect(canGenerateDescription("snippet", { ...EMPTY, url: "https://example.com" })).toBe(false);
+  });
+});
+
+describe("optimizePromptInputSchema", () => {
+  it("trims the title, keeps the prompt as written and rejects blank prompts", () => {
+    expect(optimizePromptInputSchema.parse({ title: "  Reply  ", content: "  Hi {{name}}\n" })).toEqual({
+      title: "Reply",
+      content: "  Hi {{name}}\n",
+    });
+    expect(optimizePromptInputSchema.parse({ content: "Hi" }).title).toBe("");
+    expect(optimizePromptInputSchema.safeParse({ title: "x", content: " \n " }).success).toBe(false);
   });
 });
 

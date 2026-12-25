@@ -3,6 +3,7 @@
 import { normalizeSuggestedTags, requestAutoTags } from "@/lib/ai/auto-tags";
 import { requestDescription } from "@/lib/ai/description";
 import { requestExplanation } from "@/lib/ai/explain";
+import { requestPromptOptimization } from "@/lib/ai/optimize-prompt";
 import { getAiErrorLogDetails, getAiErrorMessage } from "@/lib/ai/errors";
 import { getSessionUserId } from "@/lib/auth/session";
 import { PRO_FEATURE_ERROR, hasProAccess } from "@/lib/billing/usage-limits";
@@ -13,11 +14,21 @@ import {
   explainCodeInputSchema,
   hasDescribableText,
   hasTaggableText,
+  OPTIMIZE_PROMPT_MAX_CHARS,
+  optimizePromptInputSchema,
   type AutoTagInputValues,
   type DescriptionInputValues,
   type ExplainCodeInputValues,
+  type OptimizePromptInputValues,
 } from "@/lib/validations/ai";
-import type { AiAccessResult, AiFailure, AutoTagResult, DescriptionResult, ExplainCodeResult } from "@/types/ai";
+import type {
+  AiAccessResult,
+  AiFailure,
+  AutoTagResult,
+  DescriptionResult,
+  ExplainCodeResult,
+  OptimizePromptResult,
+} from "@/types/ai";
 
 const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const ACCESS_CHECK_ERROR = "Could not check your plan. Please try again.";
@@ -27,6 +38,9 @@ const INVALID_DESCRIPTION_INPUT_ERROR = "Can't describe this item. Check its fie
 const NO_DESCRIPTION_ERROR = "Couldn't write a description for this item. Try adding more detail.";
 const INVALID_EXPLAIN_INPUT_ERROR = "Only snippets and commands with content can be explained.";
 const NO_EXPLANATION_ERROR = "Couldn't explain this code. Please try again.";
+const INVALID_PROMPT_INPUT_ERROR = "Add some prompt text first.";
+const PROMPT_TOO_LONG_ERROR = `This prompt is too long to optimize (${OPTIMIZE_PROMPT_MAX_CHARS.toLocaleString("en-US")} characters max).`;
+const NO_OPTIMIZATION_ERROR = "Couldn't optimize this prompt. Please try again.";
 
 type AccessCheck = { success: true; userId: string } | AiFailure;
 
@@ -107,6 +121,30 @@ export async function explainCode(input: ExplainCodeInputValues): Promise<Explai
     return { success: true, data: { explanation } };
   } catch (error) {
     console.error("AI code explanation failed", { userId: access.userId, ...getAiErrorLogDetails(error) });
+    return { success: false, error: getAiErrorMessage(error), code: "unavailable" };
+  }
+}
+
+/**
+ * Refines a prompt where needed and lists what changed. Pro only; nothing is stored here, the
+ * drawer asks the user and saves an accepted prompt with `savePromptContent`.
+ */
+export async function optimizePrompt(input: OptimizePromptInputValues): Promise<OptimizePromptResult> {
+  const access = await checkAiAccess();
+  if (!access.success) return access;
+
+  const parsed = optimizePromptInputSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: INVALID_PROMPT_INPUT_ERROR, code: "invalid_input" };
+  if (parsed.data.content.length > OPTIMIZE_PROMPT_MAX_CHARS) {
+    return { success: false, error: PROMPT_TOO_LONG_ERROR, code: "invalid_input" };
+  }
+
+  try {
+    const optimization = await requestPromptOptimization(parsed.data);
+    if (!optimization) return { success: false, error: NO_OPTIMIZATION_ERROR, code: "unavailable" };
+    return { success: true, data: optimization };
+  } catch (error) {
+    console.error("AI prompt optimization failed", { userId: access.userId, ...getAiErrorLogDetails(error) });
     return { success: false, error: getAiErrorMessage(error), code: "unavailable" };
   }
 }
