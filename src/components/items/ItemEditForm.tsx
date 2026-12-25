@@ -5,6 +5,7 @@ import { useActionState, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { updateItemFromForm, type UpdateItemFieldErrors, type UpdateItemResult } from "@/actions/items";
+import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
 import { ItemContentField } from "@/components/items/ItemContentField";
 import { ItemDetailsList } from "@/components/items/ItemDrawerBody";
@@ -17,6 +18,8 @@ import { SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useItemFormValues } from "@/hooks/use-item-form-values";
 import { getItemTypeFields } from "@/lib/constants/item-types";
+import { canSuggestTags, toAutoTagInput } from "@/lib/validations/ai";
+import { addTagToInput } from "@/lib/validations/items";
 import type { ItemDetail, ItemFormValues } from "@/types/item";
 
 /** Result of the last save, or null before the first one. */
@@ -134,6 +137,13 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
         >
           <Input {...inputProps("tags")} placeholder="react, hooks" />
         </Field>
+
+        <AiTagSuggestions
+          getInput={() => toAutoTagInput(item.typeName, values)}
+          canSuggest={canSuggestTags(item.typeName, values)}
+          onAccept={(tag) => setValue("tags", addTagToInput(values.tags, tag))}
+          disabled={isSaving}
+        />
 
         <ItemCollectionsPicker
           id={`${formId}-collections`}

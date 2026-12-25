@@ -1,0 +1,8 @@
+/** Why an AI action failed, so the UI can react without matching on message text. */
+export type AiErrorCode = "not_signed_in" | "pro_required" | "rate_limited" | "invalid_input" | "unavailable";
+
+export type AutoTagResult =
+  | { success: true; data: { tags: string[] } }
+  | { success: false; error: string; code: AiErrorCode };
+
+export type AiAccessResult = { success: true; data: { available: boolean } } | { success: false; error: string };

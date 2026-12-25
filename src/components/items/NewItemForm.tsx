@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
+import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { FileUpload } from "@/components/items/FileUpload";
 import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
 import { ItemContentField } from "@/components/items/ItemContentField";
@@ -20,7 +21,8 @@ import { useDraftUpload } from "@/hooks/use-draft-upload";
 import { EMPTY_ITEM_FORM_VALUES, useItemFormValues } from "@/hooks/use-item-form-values";
 import { getItemTypeFields, type CreatableItemType } from "@/lib/constants/item-types";
 import { isUploadKind } from "@/lib/uploads";
-import { createItemSchema, parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
+import { canSuggestTags, toAutoTagInput } from "@/lib/validations/ai";
+import { addTagToInput, createItemSchema, parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
 import type { ItemFormValues, UploadedFile } from "@/types/item";
 
 /** Builds the action input; fields the chosen type doesn't have are sent as null. */
@@ -162,6 +164,14 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
         <Field id={`${formId}-tags`} label="Tags" errors={fieldErrors.tags} hint="Separate tags with commas.">
           <Input {...inputProps("tags")} placeholder="react, hooks" />
         </Field>
+
+        <AiTagSuggestions
+          key={typeName}
+          getInput={() => toAutoTagInput(typeName, values)}
+          canSuggest={canSuggestTags(typeName, values)}
+          onAccept={(tag) => setValue("tags", addTagToInput(values.tags, tag))}
+          disabled={isPending}
+        />
 
         <ItemCollectionsPicker
           id={`${formId}-collections`}

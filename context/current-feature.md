@@ -1,16 +1,50 @@
-# Current Feature
+# Current Feature: AI Auto-Tagging
 
 ## Status
 
-Not Started
+In Progress — `feature/ai-auto-tagging` (branched from `feature/ai-integration`)
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- AI client utility with an `AI_MODEL` constant (`gemini-3.5-flash-lite`) and the Gemini OpenAI-compatible base URL, using the standard `openai` SDK (`chat.completions.create`), kept simple
+- `generateAutoTags` server action: auth (`getSessionUserId()`), Pro gating (`hasProAccess`), Zod validation, rate limiting, `{ success, data, error }`
+- AI rate limit config: 20 requests/hour per user in `src/lib/rate-limit.ts`
+- "Suggest Tags" button (Sparkles icon, ghost variant) near the tags input in the New item dialog and the item drawer's edit mode
+- Suggested tags shown as badges with accept (check) and reject (X) controls per tag; accepted tags join the item's tag list
+- Tags are freeform (not limited to existing tags in the database)
+- Content truncated to 2000 chars before the API call
+- Suggest Tags button hidden for free users (Pro-only UI gating)
+- Errors shown via toast (Pro gating, rate limit, AI service errors)
+- Follows existing patterns
+- Unit tests for the server action
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/ai-auto-tag-spec.md` (Gemini version; `ai-auto-tag-spec-openai.md` is the older OpenAI copy). Architecture: `docs/ai-integration-plan.md`
+- Work stays on `feature/ai-integration`, not merged or pushed to `main` until the user says so
+- Gemini call shape (verified with `scripts/test-gemini.mjs`): `response_format` JSON schema `{ tags: string[] }` kept simple, `max_tokens: 400`, `reasoning_effort: 'low'` (thinking can't be off), system message with task rules + `<item>` data block in the user message
+- Treat `finish_reason: 'length'`, invalid JSON or a schema mismatch as "no suggestions"; validate with Zod, also accept a bare `["a","b"]` array; normalize tags (trim, lowercase, strip `#`, dedupe, drop existing, max 5)
+- Gemini errors: bad key → 400 `INVALID_ARGUMENT`, unknown model → 404, quota → 429, overload → 503; 429/503 → "AI is busy", others → "AI features are unavailable right now"; never show the raw provider message
+- Don't send OpenAI-only fields (`store`, `safety_identifier`, `prompt_cache_key`); don't default to `gemini-3.8-flash` (slow, 503s in testing)
+- Free tier is development only: Google may review content, so use test data only; can't serve EEA/CH/UK users; paid tier before launch
+- Key: `GEMINI_API_KEY` (already in `.env` and `.env.example`), server code only. Used the spec's name (user didn't answer); the plan's neutral `AI_API_KEY`/`AI_BASE_URL`/`AI_MODEL` names are still open
+- UI gating needs `isPro`/AI access in client components (prop or client fetch); server-side `hasProAccess` is the enforcement
+- Rate limit differs from the plan (spec 20/h, plan 30/h): the spec's 20/h wins
+
+### Implementation
+
+- `openai@7.82.1` added
+- `src/lib/ai/client.ts`: `AI_MODEL`, `GEMINI_BASE_URL`, lazy cached `getAiClient()` (trimmed `GEMINI_API_KEY`, clear error when unset, `maxRetries: 2`, `timeout: 20_000`)
+- `src/lib/ai/auto-tags.ts`: `AUTO_TAG_INSTRUCTIONS`, `truncateForAi` (2000 chars), `buildAutoTagPrompt` (`<item>` block, empty fields left out), `parseTagSuggestions` (object or bare array, code fences stripped, non-strings dropped, null on bad JSON/shape), `normalizeSuggestedTags` (lowercase, `#`/quotes stripped, spaces → `-`, ≤ 50 chars, deduped, existing dropped, max 5), `requestAutoTags` (Chat Completions, `max_tokens: 400`, `reasoning_effort: "low"`, JSON schema; null on `length`, refusal or unusable reply)
+- `src/lib/ai/errors.ts`: `getAiErrorMessage` (429/503 → busy, connection/timeout → unreachable, everything else → unavailable; never the provider's message), `getAiErrorLogDetails` (class name, status, code; no content)
+- `src/lib/validations/ai.ts`: `autoTagInputSchema` (item limits), `hasTaggableText`, `toAutoTagInput(typeName, values)` (only the type's fields), `canSuggestTags`; `addTagToInput` in `src/lib/validations/items.ts`
+- `src/actions/ai.ts`: `generateAutoTags` (session → `hasProAccess`, fail closed → `checkRateLimit("ai", userId)` → Zod → nothing-to-tag check → normalized tags; errors logged without content) and `getAiAccess` (display only); types in `src/types/ai.ts` (`AiErrorCode`, `AutoTagResult`, `AiAccessResult`)
+- `ai` rate limit 20 / 1 h in `src/lib/rate-limit.ts`
+- UI: `useAiAccess` (`src/hooks/`, false until known so free users never see the button) and `AiTagSuggestions` (`src/components/items/`: ghost "Suggest tags" button with purple Sparkles, "Suggesting…" + spinner, disabled with nothing to tag, toasts for errors and "no suggestions", outline badges with "Add tag X" ✓ and "Dismiss tag X" ✕) under the Tags field in `NewItemForm` (keyed by type) and `ItemEditForm`
+- 49 new tests (688 total): client, auto-tags helpers and request, error mapping, validations, `addTagToInput`, `generateAutoTags`/`getAiAccess`
+- Checked in the browser with the demo user (Pro, `PRO_GATING_ENABLED=true`): drawer edit on "useDebounce & useLocalStorage hooks" → react, hooks, state-management, utilities; accept adds to the Tags field (`react, hooks`), dismiss removes the chip; edit cancelled (demo item unchanged); New item → Note with a test title → postgresql, database, indexing, performance, sql; button disabled until a title is typed; no console errors from the feature. Not tried: free-user hiding in the browser (unit-tested), rate limit and error toasts, 360px
+- Fixed on request (found during the check, pre-existing): `CommandPaletteProvider`'s keydown handler threw `Cannot read properties of undefined (reading 'toLowerCase')` for keydown events with no `key` (browser autofill on the sign-in form); the check moved to `isCommandPaletteShortcut` in `src/lib/keyboard.ts` (string `key` guard, Cmd/Ctrl+K without Alt) with 3 tests (691 total); in the browser a key-less Ctrl keydown no longer throws and Ctrl+K still opens the palette
+- Tests, lint and build pass
 
 ## History
 

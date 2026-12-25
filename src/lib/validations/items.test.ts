@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addTagToInput,
   createItemSchema,
   formDataToUpdateItemInput,
   ITEM_MAX_COLLECTIONS,
@@ -210,5 +211,23 @@ describe("parseTagsInput", () => {
 
   it("returns an empty list for blank input", () => {
     expect(parseTagsInput("  ")).toEqual([]);
+  });
+});
+
+describe("addTagToInput", () => {
+  it("appends a tag to the comma-separated field", () => {
+    expect(addTagToInput("react, hooks", "typescript")).toBe("react, hooks, typescript");
+  });
+
+  it("starts the list when the field is empty", () => {
+    expect(addTagToInput("", "react")).toBe("react");
+  });
+
+  it("leaves the field unchanged when the tag is already there, ignoring case", () => {
+    expect(addTagToInput("React,  hooks", "react")).toBe("React,  hooks");
+  });
+
+  it("ignores a blank tag", () => {
+    expect(addTagToInput("react", "  ")).toBe("react");
   });
 });

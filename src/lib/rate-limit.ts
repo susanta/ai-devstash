@@ -8,7 +8,8 @@ export type RateLimitAction =
   | "resetPassword"
   | "resendVerification"
   | "upload"
-  | "checkout";
+  | "checkout"
+  | "ai";
 
 const RATE_LIMITS: Record<RateLimitAction, { requests: number; window: Duration }> = {
   signIn: { requests: 5, window: "15 m" },
@@ -19,6 +20,8 @@ const RATE_LIMITS: Record<RateLimitAction, { requests: number; window: Duration 
   upload: { requests: 30, window: "1 h" },
   // Starting Stripe Checkout, keyed by user id (used from Phase 2 of the Stripe integration).
   checkout: { requests: 10, window: "1 h" },
+  // AI features (tag suggestions first), keyed by user id; all AI features share this budget.
+  ai: { requests: 20, window: "1 h" },
 };
 
 /** After this, Upstash lets the request through instead of making the user wait. */

@@ -117,6 +117,14 @@ export function formDataToUpdateItemInput(formData: FormData): UpdateItemInput {
   };
 }
 
+/** Adds a tag to the comma-separated tags field, unless it's already there (case-insensitive). */
+export function addTagToInput(input: string, tag: string): string {
+  const tags = parseTagsInput(input);
+  const trimmed = tag.trim();
+  if (!trimmed || tags.some((existing) => existing.toLowerCase() === trimmed.toLowerCase())) return input;
+  return [...tags, trimmed].join(", ");
+}
+
 /** Turns the comma-separated tags field into a tag list: trimmed, no blanks, no repeats. */
 export function parseTagsInput(input: string): string[] {
   return dedupe(

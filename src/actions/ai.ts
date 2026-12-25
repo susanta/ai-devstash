@@ -1,0 +1,66 @@
+"use server";
+
+import { normalizeSuggestedTags, requestAutoTags } from "@/lib/ai/auto-tags";
+import { getAiErrorLogDetails, getAiErrorMessage } from "@/lib/ai/errors";
+import { getSessionUserId } from "@/lib/auth/session";
+import { PRO_FEATURE_ERROR, hasProAccess } from "@/lib/billing/usage-limits";
+import { checkRateLimit, getRateLimitMessage } from "@/lib/rate-limit";
+import { autoTagInputSchema, hasTaggableText, type AutoTagInputValues } from "@/lib/validations/ai";
+import type { AiAccessResult, AutoTagResult } from "@/types/ai";
+
+const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
+const ACCESS_CHECK_ERROR = "Could not check your plan. Please try again.";
+const INVALID_INPUT_ERROR = "This item can't be tagged. Check its fields and try again.";
+const NOTHING_TO_TAG_ERROR = "Add a title or some content first.";
+
+type AccessCheck = { success: true; userId: string } | Extract<AutoTagResult, { success: false }>;
+
+/** Signed in, Pro (or gating off), then the AI rate limit. Fails closed if the plan can't be read. */
+async function checkAiAccess(): Promise<AccessCheck> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR, code: "not_signed_in" };
+
+  try {
+    if (!(await hasProAccess(userId))) return { success: false, error: PRO_FEATURE_ERROR, code: "pro_required" };
+  } catch (error) {
+    console.error("AI access check failed", error);
+    return { success: false, error: ACCESS_CHECK_ERROR, code: "unavailable" };
+  }
+
+  const limit = await checkRateLimit("ai", userId);
+  if (!limit.success) return { success: false, error: getRateLimitMessage(limit.reset), code: "rate_limited" };
+  return { success: true, userId };
+}
+
+/**
+ * Suggests up to five tags for an item from its current form values (it may not be saved yet).
+ * Pro only; nothing is stored, the user accepts or rejects each suggestion in the form.
+ */
+export async function generateAutoTags(input: AutoTagInputValues): Promise<AutoTagResult> {
+  const access = await checkAiAccess();
+  if (!access.success) return access;
+
+  const parsed = autoTagInputSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: INVALID_INPUT_ERROR, code: "invalid_input" };
+  if (!hasTaggableText(parsed.data)) return { success: false, error: NOTHING_TO_TAG_ERROR, code: "invalid_input" };
+
+  try {
+    const suggestions = await requestAutoTags(parsed.data);
+    return { success: true, data: { tags: normalizeSuggestedTags(suggestions ?? [], parsed.data.tags) } };
+  } catch (error) {
+    console.error("AI tag suggestions failed", { userId: access.userId, ...getAiErrorLogDetails(error) });
+    return { success: false, error: getAiErrorMessage(error), code: "unavailable" };
+  }
+}
+
+/** Whether the signed-in user may use AI features, for showing or hiding AI buttons. Display only. */
+export async function getAiAccess(): Promise<AiAccessResult> {
+  const userId = await getSessionUserId();
+  if (!userId) return { success: true, data: { available: false } };
+  try {
+    return { success: true, data: { available: await hasProAccess(userId) } };
+  } catch (error) {
+    console.error("AI access lookup failed", error);
+    return { success: false, error: ACCESS_CHECK_ERROR };
+  }
+}
