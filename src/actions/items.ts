@@ -1,7 +1,14 @@
 "use server";
 
-import { z } from "zod";
-
+import {
+  FAVORITE_ERROR,
+  INVALID_INPUT_ERROR,
+  NOT_SIGNED_IN_ERROR,
+  SAVE_CHANGES_ERROR,
+  invalidInputResult,
+  isNonEmptyId,
+} from "@/lib/actions/results";
+import { runOwnedToggle } from "@/lib/actions/owned-toggle";
 import { getSessionUserId } from "@/lib/auth/session";
 import { UPLOADS_PRO_ERROR, getItemLimitError, hasProAccess } from "@/lib/billing/usage-limits";
 import { getItemTypeFields } from "@/lib/constants/item-types";
@@ -28,22 +35,17 @@ import {
   type UpdateItemData,
   type UpdateItemInput,
 } from "@/lib/validations/items";
+import type { ActionResult, FieldErrors, FormActionResult } from "@/types/action-result";
 import type { FavoriteResult } from "@/types/favorite";
 import type { PinResult } from "@/types/pin";
 import type { ItemDetail } from "@/types/item";
 
-export type UpdateItemFieldErrors = Partial<Record<keyof UpdateItemInput, string[]>>;
+export type UpdateItemFieldErrors = FieldErrors<UpdateItemInput>;
 
-export type UpdateItemResult =
-  | { success: true; data: ItemDetail }
-  | { success: false; error: string; fieldErrors?: UpdateItemFieldErrors };
+export type UpdateItemResult = FormActionResult<ItemDetail, UpdateItemFieldErrors>;
 
-const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
-const INVALID_INPUT_ERROR = "Please fix the highlighted fields.";
 const NOT_FOUND_ERROR = "This item no longer exists.";
-const UPDATE_ITEM_ERROR = "Could not save your changes. Please try again.";
 const DELETE_ITEM_ERROR = "Could not delete this item. Please try again.";
-const FAVORITE_ITEM_ERROR = "Could not update this favorite. Please try again.";
 const PIN_ITEM_ERROR = "Could not update this pin. Please try again.";
 const INVALID_PROMPT_CONTENT_ERROR = "The prompt can't be empty or longer than 100,000 characters.";
 const CREATE_ITEM_ERROR = "Could not create this item. Please try again.";
@@ -55,15 +57,13 @@ function invalidCollectionsResult(): { success: false; error: string; fieldError
   return { success: false, error: INVALID_INPUT_ERROR, fieldErrors: { collectionIds: [INVALID_COLLECTIONS_ERROR] } };
 }
 
-export type CreateItemFieldErrors = Partial<Record<keyof CreateItemInput, string[]>>;
+export type CreateItemFieldErrors = FieldErrors<CreateItemInput>;
 
-export type CreateItemResult =
-  | { success: true; data: ItemDetail }
-  | { success: false; error: string; fieldErrors?: CreateItemFieldErrors };
+export type CreateItemResult = FormActionResult<ItemDetail, CreateItemFieldErrors>;
 
-export type DeleteItemResult = { success: true; data: { id: string } } | { success: false; error: string };
+export type DeleteItemResult = ActionResult<{ id: string }>;
 
-export type ItemCopyTextResult = { success: true; data: { text: string } } | { success: false; error: string };
+export type ItemCopyTextResult = ActionResult<{ text: string }>;
 
 const COPY_ITEM_ERROR = "Could not copy this item. Please try again.";
 const NOTHING_TO_COPY_ERROR = "This item has nothing to copy.";
@@ -88,13 +88,7 @@ export async function createItem(input: CreateItemInput): Promise<CreateItemResu
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
   const parsed = createItemSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: INVALID_INPUT_ERROR,
-      fieldErrors: z.flattenError(parsed.error).fieldErrors,
-    };
-  }
+  if (!parsed.success) return invalidInputResult(parsed.error);
 
   const { typeName } = parsed.data;
   const file = getItemTypeFields(typeName).file ? parsed.data.file : null;
@@ -159,14 +153,8 @@ export async function updateItem(itemId: string, input: UpdateItemInput): Promis
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
   const parsed = updateItemSchema.safeParse(input);
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: INVALID_INPUT_ERROR,
-      fieldErrors: z.flattenError(parsed.error).fieldErrors,
-    };
-  }
-  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+  if (!parsed.success) return invalidInputResult(parsed.error);
+  if (!isNonEmptyId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const typeName = await getOwnedItemTypeName(userId, itemId);
@@ -177,7 +165,7 @@ export async function updateItem(itemId: string, input: UpdateItemInput): Promis
     return { success: true, data: item };
   } catch (error) {
     console.error("Update item failed", error);
-    return { success: false, error: UPDATE_ITEM_ERROR };
+    return { success: false, error: SAVE_CHANGES_ERROR };
   }
 }
 
@@ -186,7 +174,7 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
   const userId = await getSessionUserId();
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
-  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isNonEmptyId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const { deleted, fileKey } = await deleteItemInDb(userId, itemId);
@@ -201,20 +189,15 @@ export async function deleteItem(itemId: string): Promise<DeleteItemResult> {
 
 /** Sets one of the signed-in user's items as a favorite or not (the item drawer's Favorite button). */
 export async function setItemFavorite(itemId: string, isFavorite: boolean): Promise<FavoriteResult> {
-  const userId = await getSessionUserId();
-  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
-
-  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
-  if (typeof isFavorite !== "boolean") return { success: false, error: FAVORITE_ITEM_ERROR };
-
-  try {
-    const updated = await setItemFavoriteInDb(userId, itemId, isFavorite);
-    if (!updated) return { success: false, error: NOT_FOUND_ERROR };
-    return { success: true, data: { id: itemId, isFavorite } };
-  } catch (error) {
-    console.error("Favorite item failed", error);
-    return { success: false, error: FAVORITE_ITEM_ERROR };
-  }
+  return runOwnedToggle({
+    id: itemId,
+    value: isFavorite,
+    field: "isFavorite",
+    update: setItemFavoriteInDb,
+    notFoundError: NOT_FOUND_ERROR,
+    failError: FAVORITE_ERROR,
+    logLabel: "Favorite item failed",
+  });
 }
 
 /**
@@ -222,20 +205,15 @@ export async function setItemFavorite(itemId: string, isFavorite: boolean): Prom
  * repeated click can't undo itself; pinned items list first and show in the dashboard's Pinned.
  */
 export async function toggleItemPin(itemId: string, isPinned: boolean): Promise<PinResult> {
-  const userId = await getSessionUserId();
-  if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
-
-  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
-  if (typeof isPinned !== "boolean") return { success: false, error: PIN_ITEM_ERROR };
-
-  try {
-    const updated = await setItemPinInDb(userId, itemId, isPinned);
-    if (!updated) return { success: false, error: NOT_FOUND_ERROR };
-    return { success: true, data: { id: itemId, isPinned } };
-  } catch (error) {
-    console.error("Pin item failed", error);
-    return { success: false, error: PIN_ITEM_ERROR };
-  }
+  return runOwnedToggle({
+    id: itemId,
+    value: isPinned,
+    field: "isPinned",
+    update: setItemPinInDb,
+    notFoundError: NOT_FOUND_ERROR,
+    failError: PIN_ITEM_ERROR,
+    logLabel: "Pin item failed",
+  });
 }
 
 /**
@@ -246,7 +224,7 @@ export async function savePromptContent(itemId: string, content: string): Promis
   const userId = await getSessionUserId();
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
-  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isNonEmptyId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
   const parsed = promptContentSchema.safeParse(content);
   if (!parsed.success) return { success: false, error: INVALID_PROMPT_CONTENT_ERROR };
 
@@ -256,7 +234,7 @@ export async function savePromptContent(itemId: string, content: string): Promis
     return { success: true, data: item };
   } catch (error) {
     console.error("Save prompt content failed", error);
-    return { success: false, error: UPDATE_ITEM_ERROR };
+    return { success: false, error: SAVE_CHANGES_ERROR };
   }
 }
 
@@ -265,7 +243,7 @@ export async function getItemCopyText(itemId: string): Promise<ItemCopyTextResul
   const userId = await getSessionUserId();
   if (!userId) return { success: false, error: NOT_SIGNED_IN_ERROR };
 
-  if (typeof itemId !== "string" || !itemId) return { success: false, error: NOT_FOUND_ERROR };
+  if (!isNonEmptyId(itemId)) return { success: false, error: NOT_FOUND_ERROR };
 
   try {
     const text = await getItemCopyTextInDb(userId, itemId);

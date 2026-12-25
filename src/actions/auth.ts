@@ -19,7 +19,7 @@ import {
   resetPasswordWithToken,
   sendPasswordResetEmail,
 } from "@/lib/auth/password-reset";
-import { PASSWORD_RESET_SUCCESS_PARAM, SIGN_IN_PATH, getSafeCallbackUrl } from "@/lib/auth/routes";
+import { PASSWORD_UPDATED_REDIRECT, SIGN_IN_PATH, getSafeCallbackUrl } from "@/lib/auth/routes";
 import { prisma } from "@/lib/prisma";
 import {
   type RateLimitAction,
@@ -63,6 +63,7 @@ const INVALID_CREDENTIALS_ERROR = "Invalid email or password";
 const EMAIL_NOT_VERIFIED_ERROR =
   "Please verify your email before signing in. Check your inbox for the verification link.";
 const GENERIC_SIGN_IN_ERROR = "Sign in failed. Please try again.";
+const INVALID_EMAIL_ERROR = "Enter a valid email address";
 const RESEND_CONFIRMATION =
   "If that account still needs verification, a new link is on its way. Check your inbox.";
 const PASSWORD_RESET_REQUEST_CONFIRMATION =
@@ -144,7 +145,7 @@ export async function resendVerificationEmail(
 ): Promise<ResendVerificationState> {
   const parsed = emailOnlySchema.safeParse({ email: formData.get("email") });
   if (!parsed.success) {
-    return { success: false, error: "Enter a valid email address" };
+    return { success: false, error: INVALID_EMAIL_ERROR };
   }
 
   const { email } = parsed.data;
@@ -183,7 +184,7 @@ export async function requestPasswordReset(
 
   const parsed = emailOnlySchema.safeParse({ email: formData.get("email") });
   if (!parsed.success) {
-    return { success: false, error: "Enter a valid email address" };
+    return { success: false, error: INVALID_EMAIL_ERROR };
   }
 
   const { email } = parsed.data;
@@ -231,7 +232,7 @@ export async function resetPassword(
   if (result !== "success") {
     return { success: false, error: RESET_LINK_ERRORS[result], linkInvalid: true };
   }
-  redirect(`${SIGN_IN_PATH}?${PASSWORD_RESET_SUCCESS_PARAM}=success`);
+  redirect(PASSWORD_UPDATED_REDIRECT);
 }
 
 /** Fires events.signOut (revokes the refresh token family), then redirects to sign-in. */

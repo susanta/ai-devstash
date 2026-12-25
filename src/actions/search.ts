@@ -1,13 +1,14 @@
 "use server";
 
+import { NOT_SIGNED_IN_ERROR } from "@/lib/actions/results";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getCollections } from "@/lib/db/collections";
 import { getSearchItems } from "@/lib/db/items";
+import type { ActionResult } from "@/types/action-result";
 import type { SearchData } from "@/types/search";
 
-export type SearchDataResult = { success: true; data: SearchData } | { success: false; error: string };
+export type SearchDataResult = ActionResult<SearchData>;
 
-const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const LOAD_SEARCH_ERROR = "Could not load search. Please try again.";
 
 /** The signed-in user's items and collections for the command palette, filtered in the browser. */

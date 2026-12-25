@@ -3,10 +3,11 @@
 import { z } from "zod";
 
 import { signOut } from "@/auth";
+import { NOT_SIGNED_IN_ERROR } from "@/lib/actions/results";
 import { PASSWORD_RESET_IDENTIFIER_PREFIX } from "@/lib/auth/constants";
 import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import { revokeAllUserTokens } from "@/lib/auth/refresh-tokens";
-import { PASSWORD_RESET_SUCCESS_PARAM, SIGN_IN_PATH } from "@/lib/auth/routes";
+import { PASSWORD_UPDATED_REDIRECT, SIGN_IN_PATH } from "@/lib/auth/routes";
 import { getSessionUserId } from "@/lib/auth/session";
 import { DEMO_USER_EMAIL } from "@/lib/db/users";
 import { prisma } from "@/lib/prisma";
@@ -24,7 +25,6 @@ export interface DeleteAccountResult {
   error?: string;
 }
 
-const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const CHANGE_PASSWORD_ERROR = "Could not change your password. Please try again.";
 const DELETE_ACCOUNT_ERROR = "Could not delete your account. Please try again.";
 
@@ -72,7 +72,7 @@ export async function changePassword(
     return { success: false, error: CHANGE_PASSWORD_ERROR };
   }
 
-  await signOut({ redirectTo: `${SIGN_IN_PATH}?${PASSWORD_RESET_SUCCESS_PARAM}=success` });
+  await signOut({ redirectTo: PASSWORD_UPDATED_REDIRECT });
   return { success: true };
 }
 

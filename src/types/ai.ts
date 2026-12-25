@@ -1,7 +1,9 @@
+import type { ActionFailure, ActionResult } from "@/types/action-result";
+
 /** Why an AI action failed, so the UI can react without matching on message text. */
 export type AiErrorCode = "not_signed_in" | "pro_required" | "rate_limited" | "invalid_input" | "unavailable";
 
-export type AiFailure = { success: false; error: string; code: AiErrorCode };
+export type AiFailure = ActionFailure & { code: AiErrorCode };
 
 export type AutoTagResult = { success: true; data: { tags: string[] } } | AiFailure;
 
@@ -18,4 +20,4 @@ export interface PromptOptimization {
 
 export type OptimizePromptResult = { success: true; data: PromptOptimization } | AiFailure;
 
-export type AiAccessResult = { success: true; data: { available: boolean } } | { success: false; error: string };
+export type AiAccessResult = ActionResult<{ available: boolean }>;

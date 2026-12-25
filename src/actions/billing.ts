@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 
+import { NOT_SIGNED_IN_ERROR } from "@/lib/actions/results";
 import { getAppUrl } from "@/lib/app-url";
 import { getSessionUserId } from "@/lib/auth/session";
 import { getOrCreateStripeCustomer } from "@/lib/billing/customers";
@@ -9,8 +10,8 @@ import { getPriceId, isBillingPeriod } from "@/lib/billing/plans";
 import { getBillingUser } from "@/lib/db/billing";
 import { checkRateLimit, getRateLimitMessage } from "@/lib/rate-limit";
 import { getStripe } from "@/lib/stripe";
+import type { ActionFailure } from "@/types/action-result";
 
-const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const INVALID_PERIOD_ERROR = "Choose monthly or yearly billing.";
 const ALREADY_PRO_ERROR = "You're already on Pro. Use Manage billing to change your plan.";
 const CHECKOUT_ERROR = "Could not start checkout. Please try again.";
@@ -18,7 +19,7 @@ const NO_BILLING_ACCOUNT_ERROR = "There's no billing account yet. Upgrade to Pro
 const PORTAL_ERROR = "Could not open billing. Please try again.";
 
 /** Billing actions redirect to Stripe on success, so they only ever return a failure. */
-export type BillingActionResult = { success: false; error: string };
+export type BillingActionResult = ActionFailure;
 
 /**
  * Starts Stripe Checkout for DevStash Pro and redirects there. Pro is granted later by the

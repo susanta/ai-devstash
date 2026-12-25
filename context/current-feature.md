@@ -2,13 +2,25 @@
 
 ## Status
 
-Not Started
+In Progress
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+Refactor: Shared Action Helpers. Remove duplicated code in `src/actions/` from the refactor scan, with no behaviour changes:
+
+1. One shared `NOT_SIGNED_IN_ERROR` (plus the shared invalid-input, save and favorite messages) in `src/lib/actions/results.ts`
+2. Generic `ActionResult<T>` / `FormActionResult<T, F>` / `ActionFailure` / `FieldErrors<T>` types in `src/types/action-result.ts`; existing result types become aliases
+3. `invalidInputResult(error)` helper for the Zod field-error result
+4. `runOwnedToggle` helper shared by `setItemFavorite`, `toggleItemPin` and `setCollectionFavorite`
+5. `isNonEmptyId(value)` guard replaces the repeated `typeof id !== "string" || !id`
+6. (Skipped: a generic try/catch wrapper)
+7. Small duplicates: invalid email message constant in `auth.ts`, `PASSWORD_UPDATED_REDIRECT` in `src/lib/auth/routes.ts`, rename the AI `NOTHING_TO_TAG_ERROR` that descriptions also use
+8. `runAiAction` pipeline helper for the four AI actions in `ai.ts`
 
 ## Notes
+
+- Error messages, result shapes and action signatures stay the same, so the existing tests should pass unchanged
+- Add tests for the new helpers in `src/lib/actions/`
 
 <!-- Additional context, constraints, or details from spec -->
 

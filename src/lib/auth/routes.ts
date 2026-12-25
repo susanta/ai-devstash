@@ -8,6 +8,9 @@ export const UPGRADE_PATH = "/upgrade";
 /** Query param on the sign-in page after a successful password reset (`?reset=success`). */
 export const PASSWORD_RESET_SUCCESS_PARAM = "reset";
 
+/** Sign-in page showing "Password updated", after a password reset or change. */
+export const PASSWORD_UPDATED_REDIRECT = `${SIGN_IN_PATH}?${PASSWORD_RESET_SUCCESS_PARAM}=success`;
+
 /** Pages only for signed-out users; signed-in users are sent to the dashboard. */
 export const AUTH_ROUTES = [SIGN_IN_PATH, REGISTER_PATH];
 

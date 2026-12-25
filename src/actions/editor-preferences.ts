@@ -1,17 +1,16 @@
 "use server";
 
+import { NOT_SIGNED_IN_ERROR } from "@/lib/actions/results";
 import { getSessionUserId } from "@/lib/auth/session";
 import {
   getEditorPreferences as getEditorPreferencesFromDb,
   updateEditorPreferences as updateEditorPreferencesInDb,
 } from "@/lib/db/users";
 import { editorPreferencesSchema, type EditorPreferences } from "@/lib/editor-preferences";
+import type { ActionResult } from "@/types/action-result";
 
-export type EditorPreferencesResult =
-  | { success: true; data: EditorPreferences }
-  | { success: false; error: string };
+export type EditorPreferencesResult = ActionResult<EditorPreferences>;
 
-const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const INVALID_INPUT_ERROR = "Those editor preferences aren't valid.";
 const LOAD_ERROR = "Could not load your editor preferences.";
 const SAVE_ERROR = "Could not save your editor preferences. Please try again.";
