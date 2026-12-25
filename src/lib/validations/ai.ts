@@ -59,3 +59,49 @@ export function canSuggestTags(typeName: string, values: ItemFormValues): boolea
   const parsed = autoTagInputSchema.safeParse(toAutoTagInput(typeName, values));
   return parsed.success && hasTaggableText(parsed.data);
 }
+
+/** Longest file name sent for a description. */
+export const AI_FILE_NAME_MAX_LENGTH = 255;
+
+/**
+ * The item as the form has it (possibly unsaved), sent to generate a description. The current
+ * description is left out so the model writes a fresh one instead of rewording it.
+ */
+export const descriptionInputSchema = autoTagInputSchema.omit({ description: true }).extend({
+  fileName: optionalText(AI_FILE_NAME_MAX_LENGTH),
+});
+
+export type DescriptionInput = z.infer<typeof descriptionInputSchema>;
+export type DescriptionInputValues = z.input<typeof descriptionInputSchema>;
+
+/** True when there is something to describe: a title, content, URL or file name. */
+export function hasDescribableText(input: DescriptionInput): boolean {
+  return Boolean(input.title || input.content || input.url || input.fileName);
+}
+
+/**
+ * The create/edit form's values as description input, keeping only the fields the type has.
+ * `fileName` is the uploaded or stored file's name, for file and image items.
+ */
+export function toDescriptionInput(
+  typeName: string,
+  values: ItemFormValues,
+  fileName?: string | null,
+): DescriptionInputValues {
+  const fields = getItemTypeFields(typeName);
+  return {
+    typeName,
+    title: values.title,
+    content: fields.content ? values.content : null,
+    language: fields.language ? values.language : null,
+    url: fields.url ? values.url : null,
+    fileName: fields.file ? fileName : null,
+    tags: parseTagsInput(values.tags),
+  };
+}
+
+/** Whether the form has anything to describe (same rule the server applies). */
+export function canGenerateDescription(typeName: string, values: ItemFormValues, fileName?: string | null): boolean {
+  const parsed = descriptionInputSchema.safeParse(toDescriptionInput(typeName, values, fileName));
+  return parsed.success && hasDescribableText(parsed.data);
+}

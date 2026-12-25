@@ -2,9 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   autoTagInputSchema,
+  canGenerateDescription,
   canSuggestTags,
+  descriptionInputSchema,
+  hasDescribableText,
   hasTaggableText,
   toAutoTagInput,
+  toDescriptionInput,
 } from "@/lib/validations/ai";
 import { ITEM_MAX_TAGS, ITEM_TITLE_MAX_LENGTH } from "@/lib/validations/items";
 import type { ItemFormValues } from "@/types/item";
@@ -87,5 +91,54 @@ describe("canSuggestTags", () => {
 
   it("ignores fields the type doesn't have", () => {
     expect(canSuggestTags("note", { ...VALUES, title: "", description: "", content: "", url: "https://x.dev" })).toBe(false);
+  });
+});
+
+describe("toDescriptionInput", () => {
+  it("leaves out the current description and fields the type doesn't have", () => {
+    expect(toDescriptionInput("snippet", VALUES, "ignored.pdf")).toEqual({
+      typeName: "snippet",
+      title: "useDebounce hook",
+      content: "export function useDebounce() {}",
+      language: "typescript",
+      url: null,
+      fileName: null,
+      tags: ["react", "hooks"],
+    });
+  });
+
+  it("keeps the URL for links and the file name for files and images", () => {
+    expect(toDescriptionInput("link", VALUES)).toMatchObject({ url: "https://example.com", content: null });
+    expect(toDescriptionInput("file", VALUES, "notes.pdf")).toMatchObject({ fileName: "notes.pdf", content: null });
+    expect(toDescriptionInput("image", VALUES, "diagram.png")).toMatchObject({ fileName: "diagram.png" });
+  });
+});
+
+describe("descriptionInputSchema", () => {
+  it("drops a description and turns a blank file name into undefined", () => {
+    const parsed = descriptionInputSchema.parse({ typeName: "file", description: "old", fileName: "  ", tags: [] });
+    expect(parsed).not.toHaveProperty("description");
+    expect(parsed.fileName).toBeUndefined();
+  });
+
+  it("rejects an overlong file name", () => {
+    expect(descriptionInputSchema.safeParse({ typeName: "file", fileName: "a".repeat(256) }).success).toBe(false);
+  });
+});
+
+describe("hasDescribableText / canGenerateDescription", () => {
+  const EMPTY: ItemFormValues = { title: "", description: "Old text", content: "", language: "", url: "", tags: "react" };
+
+  it("needs a title, content, URL or file name; a description or tags alone aren't enough", () => {
+    expect(hasDescribableText(descriptionInputSchema.parse({ typeName: "note", tags: ["react"] }))).toBe(false);
+    expect(canGenerateDescription("note", EMPTY)).toBe(false);
+    expect(canGenerateDescription("note", { ...EMPTY, content: "Some text" })).toBe(true);
+    expect(canGenerateDescription("link", { ...EMPTY, url: "https://example.com" })).toBe(true);
+    expect(canGenerateDescription("file", EMPTY, "notes.pdf")).toBe(true);
+    expect(canGenerateDescription("file", EMPTY, null)).toBe(false);
+  });
+
+  it("ignores fields the type doesn't have", () => {
+    expect(canGenerateDescription("snippet", { ...EMPTY, url: "https://example.com" })).toBe(false);
   });
 });

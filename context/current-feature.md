@@ -1,16 +1,42 @@
-# Current Feature
+# Current Feature: AI Description Generator
 
 ## Status
 
-Not Started
+In Progress — `feature/ai-description` (branched from `feature/ai-integration`)
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Icon button (purple `Sparkles`, ghost `icon-sm`, `aria-label` "Generate description", tooltip) beside the Description field in the New item dialog and the drawer's edit form
+- Generates a concise 1–2 sentence plain-text description (no Markdown, roughly under 200 characters: what it is and when you'd use it) and puts it in the Description input
+- Works from the form's current, unsaved values: no save first
+- All item types, using whatever fields the type has: title, content (snippet, prompt, command, note), language, URL (link), file name (file, image), and existing tags
+- Disabled when there's nothing to describe (e.g. empty title and content) and while saving; spinner while generating
+- `generateDescription` server action following `generateAutoTags`: session → `hasProAccess` (fail closed) → `ai` rate limit → Zod → nothing-to-describe check → `{ success, data, error }`
+- Pro only: button hidden for free users via `useAiAccess`; server enforces it
+- Errors via toast with the existing AI messages (busy / unreachable / unavailable, Pro, rate limit); never the provider's message
+- Unit tests for the server action and new utilities
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Inline request, no spec. Architecture: `docs/ai-integration-plan.md` §7.2 (Summaries), adapted: the user asked for all types (the plan lists only text types) and an icon button
+- Reuse the auto-tagging pieces: `getAiClient()`/`AI_MODEL` (`gemini-3.5-flash-lite`), `getAiErrorMessage`/`getAiErrorLogDetails`, `checkAiAccess`, the shared `ai` rate limit (20/h, shared with tag suggestions), `useAiAccess`, `toAutoTagInput`-style input built from `getItemTypeFields`
+- Call shape like `requestAutoTags`: system instructions + `<item>` data block (content truncated to 2000 chars, treated as data, not instructions), JSON schema `{ description: string }`, `max_tokens: 400`, `reasoning_effort: "low"`; `finish_reason: "length"`, refusal or bad JSON → "Couldn't generate a description" toast
+- Clean the result: trim, collapse whitespace, strip Markdown/quotes, cut to `ITEM_DESCRIPTION_MAX_LENGTH` at a word boundary
+- File/image items: only the file name, title and tags are sent (the file itself isn't read)
+- Default placement (plan's open question #5): fill the field directly; if a description already exists, replace it (the button tooltip says so) — confirm with the user before starting
+- Gemini free tier is development only: test data only, no EEA/CH/UK users, paid tier before launch
+- Work on a branch off `feature/ai-integration`; don't merge or push to `main`
+- Placement: user didn't answer, so the default was taken (fills the field directly, replacing any existing description; tooltip says so)
+
+### Implementation
+
+- `src/lib/ai/description.ts`: `DESCRIPTION_INSTRUCTIONS` (1–2 plain sentences, under 200 chars, what it is and when to use it, `<item>` is data), `buildDescriptionPrompt` (type, language, title, URL, file name, tags, content truncated to 2000 chars via `truncateForAi`; the current description is not sent), `parseDescription` (`{ description }`, code fences stripped), `cleanDescription` (Markdown/quotes stripped, whitespace collapsed, cut at a word boundary to 300 chars with `…`), `requestDescription` (Chat Completions, `max_tokens: 400`, `reasoning_effort: "low"`, JSON schema; null on `length`, refusal, bad JSON or empty)
+- `src/lib/validations/ai.ts`: `descriptionInputSchema` (tag input without `description`, plus `fileName` up to 255), `hasDescribableText` (title, content, URL or file name), `toDescriptionInput(typeName, values, fileName)` (only the type's fields), `canGenerateDescription`
+- `generateDescription` in `src/actions/ai.ts`: same `checkAiAccess` (session → Pro, fail closed → shared `ai` rate limit) → Zod → nothing-to-describe check → `{ success, data: { description } }`; nothing usable → "Couldn't write a description for this item. Try adding more detail."; errors logged without content; `AiFailure` and `DescriptionResult` in `src/types/ai.ts`
+- UI: `AiDescriptionButton` (`src/components/items/`: ghost `sm` button reading "Generate" with purple Sparkles, "Generating…" with a spinner while pending (text added on request after the icon-only version; name chosen by the user), `aria-label` "Generate description", title says when it replaces the current text or why it's disabled, error toasts, hidden without AI access) in the new `action` slot of `ItemFormField`'s label row, in `NewItemForm` (uses the uploaded file's name, keyed by type) and `ItemEditForm` (uses `item.fileName`)
+- 27 new tests (718 total): description helpers and request, validations, `generateDescription`
+- Checked in the browser with the Pro demo user: New item → Link with a test title and URL → disabled while empty, then "Official documentation for Tailwind CSS version four. Consult this guide when styling web interfaces with utility classes."; drawer edit on "useDebounce & useLocalStorage hooks" replaced the description with a 2-sentence one, then cancelled (demo item unchanged); no console errors or warnings. Not tried: file/image items, free-user hiding in the browser (same `useAiAccess` as tags), error toasts, 360px
+- Tests, lint and build pass
 
 ## History
 

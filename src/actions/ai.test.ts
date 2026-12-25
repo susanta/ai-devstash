@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   hasProAccess: vi.fn(),
   checkRateLimit: vi.fn(),
   requestAutoTags: vi.fn(),
+  requestDescription: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ getSessionUserId: mocks.getSessionUserId }));
@@ -21,10 +22,11 @@ vi.mock("@/lib/ai/auto-tags", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/auto-tags")>()),
   requestAutoTags: mocks.requestAutoTags,
 }));
+vi.mock("@/lib/ai/description", () => ({ requestDescription: mocks.requestDescription }));
 
-import { generateAutoTags, getAiAccess } from "@/actions/ai";
+import { generateAutoTags, generateDescription, getAiAccess } from "@/actions/ai";
 import { AI_BUSY_ERROR, AI_UNAVAILABLE_ERROR } from "@/lib/ai/errors";
-import type { AutoTagInputValues } from "@/lib/validations/ai";
+import type { AutoTagInputValues, DescriptionInputValues } from "@/lib/validations/ai";
 
 const INPUT: AutoTagInputValues = {
   typeName: "snippet",
@@ -39,6 +41,7 @@ beforeEach(() => {
   mocks.hasProAccess.mockResolvedValue(true);
   mocks.checkRateLimit.mockResolvedValue({ success: true, remaining: 19, reset: 0 });
   mocks.requestAutoTags.mockResolvedValue(["React", "debounce", "hooks"]);
+  mocks.requestDescription.mockResolvedValue("Debounces a changing value in React.");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -122,6 +125,93 @@ describe("generateAutoTags", () => {
       error: AI_UNAVAILABLE_ERROR,
       code: "unavailable",
     });
+  });
+});
+
+describe("generateDescription", () => {
+  const DESCRIPTION_INPUT: DescriptionInputValues = { ...INPUT, fileName: null };
+
+  it("refuses when not signed in, without calling the model", async () => {
+    mocks.getSessionUserId.mockResolvedValue(null);
+    await expect(generateDescription(DESCRIPTION_INPUT)).resolves.toMatchObject({
+      success: false,
+      code: "not_signed_in",
+    });
+    expect(mocks.requestDescription).not.toHaveBeenCalled();
+  });
+
+  it("refuses users without Pro access, before the rate limit", async () => {
+    mocks.hasProAccess.mockResolvedValue(false);
+    await expect(generateDescription(DESCRIPTION_INPUT)).resolves.toMatchObject({
+      success: false,
+      code: "pro_required",
+    });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.requestDescription).not.toHaveBeenCalled();
+  });
+
+  it("shares the ai rate limit", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: Date.now() + 300_000 });
+    await expect(generateDescription(DESCRIPTION_INPUT)).resolves.toMatchObject({
+      success: false,
+      code: "rate_limited",
+    });
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith("ai", "user-1");
+    expect(mocks.requestDescription).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid input", async () => {
+    await expect(generateDescription({ ...DESCRIPTION_INPUT, typeName: "" })).resolves.toMatchObject({
+      success: false,
+      code: "invalid_input",
+    });
+    expect(mocks.requestDescription).not.toHaveBeenCalled();
+  });
+
+  it("asks for a title or content when there's nothing to describe", async () => {
+    await expect(generateDescription({ typeName: "note", title: " ", tags: ["react"] })).resolves.toEqual({
+      success: false,
+      error: "Add a title or some content first.",
+      code: "invalid_input",
+    });
+    expect(mocks.requestDescription).not.toHaveBeenCalled();
+  });
+
+  it("describes a file item from its file name alone", async () => {
+    await expect(
+      generateDescription({ typeName: "file", title: "", fileName: "nginx.conf.md", tags: [] }),
+    ).resolves.toMatchObject({ success: true });
+    expect(mocks.requestDescription).toHaveBeenCalledWith(expect.objectContaining({ fileName: "nginx.conf.md" }));
+  });
+
+  it("returns the generated description", async () => {
+    await expect(generateDescription(DESCRIPTION_INPUT)).resolves.toEqual({
+      success: true,
+      data: { description: "Debounces a changing value in React." },
+    });
+  });
+
+  it("fails with a hint when the model gives nothing usable", async () => {
+    mocks.requestDescription.mockResolvedValue(null);
+    await expect(generateDescription(DESCRIPTION_INPUT)).resolves.toEqual({
+      success: false,
+      error: "Couldn't write a description for this item. Try adding more detail.",
+      code: "unavailable",
+    });
+  });
+
+  it("maps AI errors to a friendly message and logs without item content", async () => {
+    mocks.requestDescription.mockRejectedValue(
+      new OpenAI.RateLimitError(429, undefined, "quota", new Headers()),
+    );
+    await expect(generateDescription(DESCRIPTION_INPUT)).resolves.toEqual({
+      success: false,
+      error: AI_BUSY_ERROR,
+      code: "unavailable",
+    });
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain("user-1");
+    expect(logged).not.toContain("useDebounce");
   });
 });
 

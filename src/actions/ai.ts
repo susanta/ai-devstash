@@ -1,19 +1,29 @@
 "use server";
 
 import { normalizeSuggestedTags, requestAutoTags } from "@/lib/ai/auto-tags";
+import { requestDescription } from "@/lib/ai/description";
 import { getAiErrorLogDetails, getAiErrorMessage } from "@/lib/ai/errors";
 import { getSessionUserId } from "@/lib/auth/session";
 import { PRO_FEATURE_ERROR, hasProAccess } from "@/lib/billing/usage-limits";
 import { checkRateLimit, getRateLimitMessage } from "@/lib/rate-limit";
-import { autoTagInputSchema, hasTaggableText, type AutoTagInputValues } from "@/lib/validations/ai";
-import type { AiAccessResult, AutoTagResult } from "@/types/ai";
+import {
+  autoTagInputSchema,
+  descriptionInputSchema,
+  hasDescribableText,
+  hasTaggableText,
+  type AutoTagInputValues,
+  type DescriptionInputValues,
+} from "@/lib/validations/ai";
+import type { AiAccessResult, AiFailure, AutoTagResult, DescriptionResult } from "@/types/ai";
 
 const NOT_SIGNED_IN_ERROR = "You need to be signed in to do that.";
 const ACCESS_CHECK_ERROR = "Could not check your plan. Please try again.";
 const INVALID_INPUT_ERROR = "This item can't be tagged. Check its fields and try again.";
 const NOTHING_TO_TAG_ERROR = "Add a title or some content first.";
+const INVALID_DESCRIPTION_INPUT_ERROR = "Can't describe this item. Check its fields and try again.";
+const NO_DESCRIPTION_ERROR = "Couldn't write a description for this item. Try adding more detail.";
 
-type AccessCheck = { success: true; userId: string } | Extract<AutoTagResult, { success: false }>;
+type AccessCheck = { success: true; userId: string } | AiFailure;
 
 /** Signed in, Pro (or gating off), then the AI rate limit. Fails closed if the plan can't be read. */
 async function checkAiAccess(): Promise<AccessCheck> {
@@ -49,6 +59,28 @@ export async function generateAutoTags(input: AutoTagInputValues): Promise<AutoT
     return { success: true, data: { tags: normalizeSuggestedTags(suggestions ?? [], parsed.data.tags) } };
   } catch (error) {
     console.error("AI tag suggestions failed", { userId: access.userId, ...getAiErrorLogDetails(error) });
+    return { success: false, error: getAiErrorMessage(error), code: "unavailable" };
+  }
+}
+
+/**
+ * Writes a 1–2 sentence description from the item's current form values (it may not be saved
+ * yet). Pro only; nothing is stored, the form puts it in the Description field.
+ */
+export async function generateDescription(input: DescriptionInputValues): Promise<DescriptionResult> {
+  const access = await checkAiAccess();
+  if (!access.success) return access;
+
+  const parsed = descriptionInputSchema.safeParse(input);
+  if (!parsed.success) return { success: false, error: INVALID_DESCRIPTION_INPUT_ERROR, code: "invalid_input" };
+  if (!hasDescribableText(parsed.data)) return { success: false, error: NOTHING_TO_TAG_ERROR, code: "invalid_input" };
+
+  try {
+    const description = await requestDescription(parsed.data);
+    if (!description) return { success: false, error: NO_DESCRIPTION_ERROR, code: "unavailable" };
+    return { success: true, data: { description } };
+  } catch (error) {
+    console.error("AI description failed", { userId: access.userId, ...getAiErrorLogDetails(error) });
     return { success: false, error: getAiErrorMessage(error), code: "unavailable" };
   }
 }

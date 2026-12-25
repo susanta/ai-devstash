@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { z } from "zod";
 
 import { createItem, type CreateItemFieldErrors } from "@/actions/items";
+import { AiDescriptionButton } from "@/components/items/AiDescriptionButton";
 import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { FileUpload } from "@/components/items/FileUpload";
 import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
@@ -21,7 +22,7 @@ import { useDraftUpload } from "@/hooks/use-draft-upload";
 import { EMPTY_ITEM_FORM_VALUES, useItemFormValues } from "@/hooks/use-item-form-values";
 import { getItemTypeFields, type CreatableItemType } from "@/lib/constants/item-types";
 import { isUploadKind } from "@/lib/uploads";
-import { canSuggestTags, toAutoTagInput } from "@/lib/validations/ai";
+import { canGenerateDescription, canSuggestTags, toAutoTagInput, toDescriptionInput } from "@/lib/validations/ai";
 import { addTagToInput, createItemSchema, parseTagsInput, type CreateItemInput } from "@/lib/validations/items";
 import type { ItemFormValues, UploadedFile } from "@/types/item";
 
@@ -131,7 +132,21 @@ export function NewItemForm({ defaultType, isPending, startTransition, onCreated
           <Input {...inputProps("title")} required autoFocus />
         </Field>
 
-        <Field id={`${formId}-description`} label="Description" errors={fieldErrors.description}>
+        <Field
+          id={`${formId}-description`}
+          label="Description"
+          errors={fieldErrors.description}
+          action={
+            <AiDescriptionButton
+              key={typeName}
+              getInput={() => toDescriptionInput(typeName, values, upload.file?.fileName)}
+              canGenerate={canGenerateDescription(typeName, values, upload.file?.fileName)}
+              hasDescription={Boolean(values.description.trim())}
+              onGenerated={(description) => setValue("description", description)}
+              disabled={isPending}
+            />
+          }
+        >
           <Textarea {...inputProps("description")} rows={2} />
         </Field>
 

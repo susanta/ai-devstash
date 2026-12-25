@@ -5,6 +5,7 @@ import { useActionState, useId, useState } from "react";
 import { toast } from "sonner";
 
 import { updateItemFromForm, type UpdateItemFieldErrors, type UpdateItemResult } from "@/actions/items";
+import { AiDescriptionButton } from "@/components/items/AiDescriptionButton";
 import { AiTagSuggestions } from "@/components/items/AiTagSuggestions";
 import { ItemCollectionsPicker } from "@/components/items/ItemCollectionsPicker";
 import { ItemContentField } from "@/components/items/ItemContentField";
@@ -18,7 +19,7 @@ import { SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
 import { useItemFormValues } from "@/hooks/use-item-form-values";
 import { getItemTypeFields } from "@/lib/constants/item-types";
-import { canSuggestTags, toAutoTagInput } from "@/lib/validations/ai";
+import { canGenerateDescription, canSuggestTags, toAutoTagInput, toDescriptionInput } from "@/lib/validations/ai";
 import { addTagToInput } from "@/lib/validations/items";
 import type { ItemDetail, ItemFormValues } from "@/types/item";
 
@@ -97,7 +98,20 @@ export function ItemEditForm({ item, onCancel, onSaved }: ItemEditFormProps) {
           <Input {...inputProps("title")} required autoFocus />
         </Field>
 
-        <Field id={`${formId}-description`} label="Description" errors={fieldErrors.description}>
+        <Field
+          id={`${formId}-description`}
+          label="Description"
+          errors={fieldErrors.description}
+          action={
+            <AiDescriptionButton
+              getInput={() => toDescriptionInput(item.typeName, values, item.fileName)}
+              canGenerate={canGenerateDescription(item.typeName, values, item.fileName)}
+              hasDescription={Boolean(values.description.trim())}
+              onGenerated={(description) => setValue("description", description)}
+              disabled={isSaving}
+            />
+          }
+        >
           <Textarea {...inputProps("description")} rows={2} />
         </Field>
 
