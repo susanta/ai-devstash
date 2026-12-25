@@ -202,9 +202,11 @@ Code:
   ],
 };
 
+// The demo user is on the free plan, so they get FREE_COLLECTION_LIMIT (3) collections and stay
+// well under FREE_ITEM_LIMIT (50) items.
 const devOps: SeedCollection = {
   name: "DevOps",
-  description: "Infrastructure and deployment resources",
+  description: "Infrastructure, deployment and everyday shell commands",
   items: [
     {
       title: "Next.js Dockerfile + GitHub Actions CI",
@@ -250,13 +252,6 @@ CMD ["node", "server.js"]`,
       url: "https://docs.github.com/en/actions",
       description: "Automate CI/CD workflows with GitHub Actions",
     },
-  ],
-};
-
-const terminalCommands: SeedCollection = {
-  name: "Terminal Commands",
-  description: "Useful shell commands for everyday development",
-  items: [
     {
       title: "Undo last commit but keep changes",
       type: "command",
@@ -290,42 +285,4 @@ const terminalCommands: SeedCollection = {
   ],
 };
 
-const designResources: SeedCollection = {
-  name: "Design Resources",
-  description: "UI/UX resources and references",
-  items: [
-    {
-      title: "Tailwind CSS documentation",
-      type: "link",
-      url: "https://tailwindcss.com/docs",
-      description: "Utility classes reference for Tailwind CSS",
-    },
-    {
-      title: "shadcn/ui",
-      type: "link",
-      url: "https://ui.shadcn.com",
-      description: "Accessible, copy-paste React components",
-      isFavorite: true,
-    },
-    {
-      title: "Material Design 3",
-      type: "link",
-      url: "https://m3.material.io",
-      description: "Google's open-source design system",
-    },
-    {
-      title: "Lucide icons",
-      type: "link",
-      url: "https://lucide.dev/icons",
-      description: "Open-source icon library used in DevStash",
-    },
-  ],
-};
-
-export const COLLECTIONS: SeedCollection[] = [
-  reactPatterns,
-  aiWorkflows,
-  devOps,
-  terminalCommands,
-  designResources,
-];
+export const COLLECTIONS: SeedCollection[] = [reactPatterns, aiWorkflows, devOps];
