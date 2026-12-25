@@ -458,10 +458,11 @@ export async function getItemFile(userId: string, itemId: string): Promise<ItemF
   return { key: item.fileUrl, fileName: item.fileName ?? "file" };
 }
 
+/** The user's newest items for the dashboard, without pinned ones (they have their own Pinned section). */
 export const getRecentItems = cache(
   async (userId: string, limit: number): Promise<DashboardItem[]> => {
     const items = await prisma.item.findMany({
-      where: { userId },
+      where: { userId, isPinned: false },
       orderBy: newestFirst,
       take: limit,
       select: dashboardItemSelect,

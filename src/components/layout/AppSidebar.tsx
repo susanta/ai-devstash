@@ -1,8 +1,9 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ArrowRight, Star } from "lucide-react";
+import { ArrowRight, LayoutDashboard, Star } from "lucide-react";
 import { auth } from "@/auth";
+import { SidebarNavButton } from "@/components/layout/SidebarNavButton";
 import { UserMenu } from "@/components/layout/UserMenu";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -19,6 +20,7 @@ import {
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DEFAULT_SIGNED_IN_PATH } from "@/lib/auth/routes";
 import {
   ITEM_TYPE_DOT_COLORS,
   ITEM_TYPE_ICONS,
@@ -60,10 +62,7 @@ async function TypesMenu() {
         const label = getItemTypeLabel(type.name);
         return (
           <SidebarMenuItem key={type.id}>
-            <SidebarMenuButton
-              tooltip={label}
-              render={<Link href={getItemTypeHref(type.name)} />}
-            >
+            <SidebarNavButton tooltip={label} href={getItemTypeHref(type.name)} match="prefix">
               {Icon && <Icon className={ITEM_TYPE_TEXT_COLORS[type.name]} />}
               <span>{label}</span>
               {PRO_ITEM_TYPES.has(type.name) && (
@@ -74,12 +73,45 @@ async function TypesMenu() {
                   PRO
                 </Badge>
               )}
-            </SidebarMenuButton>
+            </SidebarNavButton>
             <SidebarMenuBadge>{type.itemCount}</SidebarMenuBadge>
           </SidebarMenuItem>
         );
       })}
     </SidebarMenu>
+  );
+}
+
+function DashboardMenu({ active }: { active?: boolean }) {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        {active === undefined ? (
+          <SidebarNavButton tooltip="Dashboard" href={DEFAULT_SIGNED_IN_PATH}>
+            <LayoutDashboard />
+            <span>Dashboard</span>
+          </SidebarNavButton>
+        ) : (
+          <SidebarMenuButton tooltip="Dashboard" render={<Link href={DEFAULT_SIGNED_IN_PATH} />}>
+            <LayoutDashboard />
+            <span>Dashboard</span>
+          </SidebarMenuButton>
+        )}
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
+
+/** Dashboard link; highlighting reads the URL, so it streams in behind a plain copy of the link. */
+function DashboardGroup() {
+  return (
+    <SidebarGroup className="pb-0">
+      <SidebarGroupContent>
+        <Suspense fallback={<DashboardMenu active={false} />}>
+          <DashboardMenu />
+        </Suspense>
+      </SidebarGroupContent>
+    </SidebarGroup>
   );
 }
 
@@ -104,10 +136,10 @@ interface ViewAllMenuItemProps {
 function ViewAllMenuItem({ href, label }: ViewAllMenuItemProps) {
   return (
     <SidebarMenuItem>
-      <SidebarMenuButton tooltip={label} render={<Link href={href} />} className="text-muted-foreground">
+      <SidebarNavButton tooltip={label} href={href} className="text-muted-foreground">
         <ArrowRight />
         <span>{label}</span>
-      </SidebarMenuButton>
+      </SidebarNavButton>
     </SidebarMenuItem>
   );
 }
@@ -130,10 +162,7 @@ function CollectionsGroup({ label, collections, favorite, viewAll }: Collections
         <SidebarMenu>
           {collections.map((collection) => (
             <SidebarMenuItem key={collection.id}>
-              <SidebarMenuButton
-                tooltip={collection.name}
-                render={<Link href={`/collections/${collection.id}`} />}
-              >
+              <SidebarNavButton tooltip={collection.name} href={`/collections/${collection.id}`}>
                 {favorite ? (
                   <Star className="fill-note text-note" />
                 ) : (
@@ -149,7 +178,7 @@ function CollectionsGroup({ label, collections, favorite, viewAll }: Collections
                   </span>
                 )}
                 <span>{collection.name}</span>
-              </SidebarMenuButton>
+              </SidebarNavButton>
               <SidebarMenuBadge>{collection.itemCount}</SidebarMenuBadge>
             </SidebarMenuItem>
           ))}
@@ -236,6 +265,7 @@ export function AppSidebar() {
       className="top-14 h-[calc(100svh-3.5rem)]"
     >
       <SidebarContent>
+        <DashboardGroup />
         <TypesGroup />
         <SidebarSeparator />
         <Suspense fallback={<CollectionsGroupsSkeleton />}>

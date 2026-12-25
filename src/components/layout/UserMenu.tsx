@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useTransition } from "react";
 import { ChevronsUpDown, LogOut, Settings, User } from "lucide-react";
 
@@ -17,6 +18,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
+import { isNavLinkActive } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
 import type { SessionUser } from "@/types/user";
 
 interface UserMenuProps {
@@ -26,6 +29,7 @@ interface UserMenuProps {
 export function UserMenu({ user }: UserMenuProps) {
   const [isSigningOut, startTransition] = useTransition();
   const displayName = user.name ?? user.email ?? "Account";
+  const settingsActive = isNavLinkActive(usePathname(), "/settings");
 
   function handleSignOut() {
     startTransition(async () => {
@@ -66,7 +70,11 @@ export function UserMenu({ user }: UserMenuProps) {
         <Link
           href="/settings"
           aria-label="Settings"
-          className="flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:hidden"
+          aria-current={settingsActive ? "page" : undefined}
+          className={cn(
+            "flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:hidden",
+            settingsActive && "bg-sidebar-accent text-sidebar-accent-foreground",
+          )}
         >
           <Settings className="size-4" />
         </Link>

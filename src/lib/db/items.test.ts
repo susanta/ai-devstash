@@ -36,6 +36,7 @@ import {
   getItemsByCollection,
   getItemsByType,
   getOwnedItemTypeName,
+  getRecentItems,
   getSearchItems,
   setItemFavorite,
   setItemPin,
@@ -405,6 +406,17 @@ describe("setItemPin", () => {
     mocks.prisma.item.updateMany.mockResolvedValue({ count: 0 });
 
     expect(await setItemPin("user-1", "someone-elses-item", false)).toBe(false);
+  });
+});
+
+describe("getRecentItems", () => {
+  it("lists the user's newest items without pinned ones", async () => {
+    mocks.prisma.item.findMany.mockResolvedValue([]);
+
+    expect(await getRecentItems("user-1", 10)).toEqual([]);
+    expect(mocks.prisma.item.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: "user-1", isPinned: false }, take: 10 }),
+    );
   });
 });
 

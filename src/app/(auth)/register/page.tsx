@@ -1,8 +1,9 @@
 import Link from "next/link";
 
-import { AuthCard } from "@/components/auth/AuthCard";
+import { AuthCard, AuthDivider } from "@/components/auth/AuthCard";
+import { GitHubSignInButton } from "@/components/auth/GitHubSignInButton";
 import { RegisterForm } from "@/components/auth/RegisterForm";
-import { SIGN_IN_PATH } from "@/lib/auth/routes";
+import { DEFAULT_SIGNED_IN_PATH, SIGN_IN_PATH } from "@/lib/auth/routes";
 
 export default function RegisterPage() {
   return (
@@ -18,6 +19,8 @@ export default function RegisterPage() {
         </p>
       }
     >
+      <GitHubSignInButton callbackUrl={DEFAULT_SIGNED_IN_PATH} label="Continue with GitHub" />
+      <AuthDivider />
       <RegisterForm />
     </AuthCard>
   );

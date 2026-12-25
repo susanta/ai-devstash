@@ -1,16 +1,37 @@
-# Current Feature
+# Current Feature: Fix UI Quick Wins
 
 ## Status
 
-Not Started
+In Progress — `fix/ui-quick-wins` (branched from `main`)
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- Sidebar highlights the current page (types, collections, "View all" links, Dashboard, Settings gear) with `aria-current="page"`
+- `/register` gets a "Continue with GitHub" button and divider, like `/sign-in`
+- `color-scheme: dark` on the dark theme (dark native scrollbars and controls)
+- Icon-only top bar "New item" button has an accessible name
+- `/sign-in` and `/register` (all auth cards) have an `h1`
+- Dashboard Recent Items leaves out pinned items (they have their own section)
+- "Dashboard" link at the top of the sidebar
+- Top bar search is an icon-only button below `sm` instead of a truncated "Sea…" field
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- From the UI review (Playwright) report: the two user-raised issues (sidebar highlighting, register GitHub button) plus quick wins 1–7; larger findings (tablet drawer, touch targets, duplicate primary buttons, empty states, collapsed sidebar icons, card/page consistency, favorites layout, "Recent Collections" naming) not in scope
+
+### Implementation
+
+- `isNavLinkActive(pathname, href, match)` in `src/lib/navigation.ts` (ignores query, hash and trailing slash; `prefix` matching only matches whole segments, so `/collectionsx` isn't `/collections`) with 4 tests
+- `SidebarNavButton` (`src/components/layout/`, client): `usePathname()` → `SidebarMenuButton isActive` (shadcn's `data-active` styling) + `aria-current="page"` on the `Link`; used in `AppSidebar` for types (prefix, so `?page=2` stays highlighted), collections and "View all favorites"/"View all collections" (exact); new `DashboardGroup` at the top (`LayoutDashboard`, `/dashboard`, inside `<Suspense>` with a plain link fallback since it reads the URL); `UserMenu` Settings gear gets the accent background + `aria-current` on `/settings`
+- `GitHubSignInButton` takes a `label` (default "Sign in with GitHub"); `/register` renders it as "Continue with GitHub" (callback `/dashboard`) + `AuthDivider` above `RegisterForm`
+- `AuthCard` renders the title as an `h1` inside `CardTitle` (covers sign-in, register, forgot/reset password, verify email)
+- `color-scheme: dark` in the `.dark` block of `globals.css`
+- `NewItemDialog` default trigger gets `aria-label="New item"` (its text is hidden below `sm`)
+- `SearchTrigger`: 36px square icon button below `sm`, placeholder `sr-only` there; full field from `sm`
+- `getRecentItems` filters `isPinned: false` (+1 test)
+- 5 new tests (769 total)
+- Checked in the browser (dev server, demo user): highlighted Snippets on `/items/snippets?page=1`, Dashboard on `/dashboard`, "View all favorites" on `/favorites`, "View all collections" on `/collections`, "AI Workflows" on its collection page (also in the 360px mobile drawer), Settings gear on `/settings`; `/register` has "Continue with GitHub" and an `h1`, `/sign-in` an `h1`; dashboard Recent Items no longer lists the 3 pinned items; 360px top bar: 36px search icon, New item named, no horizontal overflow; 800px: full search field; no console errors or warnings. `color-scheme` confirmed in the production build CSS; the running dev server still served the old CSS chunk (needs a restart to pick it up)
+- Tests, lint and build pass
 
 ## History
 

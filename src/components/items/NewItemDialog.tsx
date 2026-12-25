@@ -29,7 +29,8 @@ export function NewItemDialog({ defaultType = "snippet", triggerLabel }: NewItem
 
   return (
     <Dialog open={open} onOpenChange={(next) => !isPending && setOpen(next)}>
-      <DialogTrigger render={<Button size="lg" />}>
+      {/* Below `sm` the default trigger is icon-only, so it needs its own name. */}
+      <DialogTrigger render={<Button size="lg" aria-label={triggerLabel ? undefined : "New item"} />}>
         <Plus />
         {triggerLabel ? <span>{triggerLabel}</span> : <span className="hidden sm:inline">New item</span>}
       </DialogTrigger>
