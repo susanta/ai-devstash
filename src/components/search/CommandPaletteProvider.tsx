@@ -6,6 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { useItemDrawer } from "@/components/items/ItemDrawerProvider";
 import { CommandPalette } from "@/components/search/CommandPalette";
 import { useSearchData } from "@/hooks/use-search-data";
+import { isCommandPaletteShortcut } from "@/lib/keyboard";
 import type { SearchCollection, SearchItem } from "@/types/search";
 
 interface CommandPaletteContextValue {
@@ -44,7 +45,7 @@ export function CommandPaletteProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (!isCommandPaletteShortcut(event)) return;
       event.preventDefault();
       handleOpenChange(!open);
     }
