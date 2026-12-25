@@ -1,9 +1,11 @@
 "use client";
 
 import Editor, { type BeforeMount, type OnMount } from "@monaco-editor/react";
-import { useContext, useState } from "react";
+import { useContext, useId, useState } from "react";
 
+import { CodeExplainButton } from "@/components/items/CodeExplainButton";
 import { EditorCopyButton } from "@/components/items/EditorCopyButton";
+import { MarkdownPreview, TabButton } from "@/components/items/MarkdownEditor";
 import { EditorPreferencesContext } from "@/components/settings/EditorPreferencesProvider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DEFAULT_EDITOR_PREFERENCES, getEditorLineHeight } from "@/lib/editor-preferences";
@@ -11,6 +13,9 @@ import { defineEditorThemes, EDITOR_THEME_CONFIGS } from "@/lib/editor-themes";
 import { ignoreMonacoCancellationLogs } from "@/lib/monaco-console";
 import { getMonacoLanguage } from "@/lib/monaco-language";
 import { cn } from "@/lib/utils";
+import type { ExplainCodeInputValues } from "@/lib/validations/ai";
+
+type View = "code" | "explain";
 
 const MAX_HEIGHT = 400;
 const EDIT_MIN_HEIGHT = 160;
@@ -28,6 +33,8 @@ interface CodeEditorProps {
   ariaLabel?: string;
   invalid?: boolean;
   className?: string;
+  /** Adds the AI "Explain" button and Code/Explain tabs (drawer read view only). */
+  explain?: ExplainCodeInputValues;
 }
 
 const handleBeforeMount: BeforeMount = (monaco) => {
@@ -62,7 +69,16 @@ export function CodeEditor({
   ariaLabel = "Code",
   invalid = false,
   className,
+  explain,
 }: CodeEditorProps) {
+  const baseId = useId();
+  const [explanation, setExplanation] = useState<string | null>(null);
+  const [view, setView] = useState<View>("code");
+  const showTabs = explanation !== null;
+  const activeView: View = showTabs ? view : "code";
+  const tabId = (v: View) => `${baseId}-${v}-tab`;
+  const panelId = (v: View) => `${baseId}-${v}-panel`;
+
   // Falls back to the defaults outside the app shell's provider.
   const preferences = useContext(EditorPreferencesContext)?.preferences ?? DEFAULT_EDITOR_PREFERENCES;
   const theme = EDITOR_THEME_CONFIGS[preferences.theme];
@@ -93,49 +109,95 @@ export function CodeEditor({
           theme.headerClassName,
         )}
       >
-        <WindowDots />
+        <div className="flex items-center gap-3">
+          <WindowDots />
+          {showTabs && (
+            <div role="tablist" aria-label={`${ariaLabel} views`} className="flex items-center gap-1">
+              <TabButton
+                id={tabId("code")}
+                panelId={panelId("code")}
+                selected={activeView === "code"}
+                onSelect={() => setView("code")}
+              >
+                Code
+              </TabButton>
+              <TabButton
+                id={tabId("explain")}
+                panelId={panelId("explain")}
+                selected={activeView === "explain"}
+                onSelect={() => setView("explain")}
+              >
+                Explain
+              </TabButton>
+            </div>
+          )}
+        </div>
         <div className="flex items-center gap-2">
           <span className="font-mono text-xs text-neutral-400">{language?.trim() || "text"}</span>
+          {explain && (
+            <CodeExplainButton
+              input={explain}
+              onExplained={(text) => {
+                setExplanation(text);
+                setView("explain");
+              }}
+            />
+          )}
           <EditorCopyButton value={value} label="Copy code" />
         </div>
       </div>
-      <Editor
-        height={height}
-        value={value}
-        language={getMonacoLanguage(language)}
-        theme={theme.monacoName}
-        beforeMount={handleBeforeMount}
-        onMount={handleMount}
-        onChange={(next) => onChange?.(next ?? "")}
-        loading={<Skeleton className="m-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] bg-white/5" />}
-        options={{
-          readOnly: isDisplay || readOnly,
-          domReadOnly: isDisplay || readOnly,
-          ariaLabel,
-          fontSize: preferences.fontSize,
-          lineHeight,
-          fontFamily: "var(--font-geist-mono), ui-monospace, monospace",
-          padding: { top: PADDING, bottom: PADDING },
-          minimap: { enabled: preferences.minimap },
-          scrollBeyondLastLine: false,
-          wordWrap: preferences.wordWrap ? "on" : "off",
-          lineNumbers: isDisplay ? "off" : "on",
-          folding: !isDisplay,
-          renderLineHighlight: isDisplay ? "none" : "line",
-          overviewRulerLanes: 0,
-          hideCursorInOverviewRuler: true,
-          contextmenu: !isDisplay,
-          automaticLayout: true,
-          tabSize: preferences.tabSize,
-          detectIndentation: false,
-          scrollbar: {
-            verticalScrollbarSize: 8,
-            horizontalScrollbarSize: 8,
-            useShadows: false,
-            alwaysConsumeMouseWheel: false,
-          },
-        }}
-      />
+      <div
+        {...(showTabs && { role: "tabpanel", id: panelId("code"), "aria-labelledby": tabId("code") })}
+        hidden={activeView !== "code"}
+      >
+        <Editor
+          height={height}
+          value={value}
+          language={getMonacoLanguage(language)}
+          theme={theme.monacoName}
+          beforeMount={handleBeforeMount}
+          onMount={handleMount}
+          onChange={(next) => onChange?.(next ?? "")}
+          loading={<Skeleton className="m-3 h-[calc(100%-1.5rem)] w-[calc(100%-1.5rem)] bg-white/5" />}
+          options={{
+            readOnly: isDisplay || readOnly,
+            domReadOnly: isDisplay || readOnly,
+            ariaLabel,
+            fontSize: preferences.fontSize,
+            lineHeight,
+            fontFamily: "var(--font-geist-mono), ui-monospace, monospace",
+            padding: { top: PADDING, bottom: PADDING },
+            minimap: { enabled: preferences.minimap },
+            scrollBeyondLastLine: false,
+            wordWrap: preferences.wordWrap ? "on" : "off",
+            lineNumbers: isDisplay ? "off" : "on",
+            folding: !isDisplay,
+            renderLineHighlight: isDisplay ? "none" : "line",
+            overviewRulerLanes: 0,
+            hideCursorInOverviewRuler: true,
+            contextmenu: !isDisplay,
+            automaticLayout: true,
+            tabSize: preferences.tabSize,
+            detectIndentation: false,
+            scrollbar: {
+              verticalScrollbarSize: 8,
+              horizontalScrollbarSize: 8,
+              useShadows: false,
+              alwaysConsumeMouseWheel: false,
+            },
+          }}
+        />
+      </div>
+      {showTabs && activeView === "explain" && (
+        <div
+          role="tabpanel"
+          id={panelId("explain")}
+          aria-labelledby={tabId("explain")}
+          className="scrollbar-editor max-h-100 overflow-y-auto p-4"
+        >
+          <MarkdownPreview value={explanation} />
+        </div>
+      )}
       {name && <input type="hidden" name={name} value={value} />}
     </div>
   );

@@ -60,6 +60,26 @@ export function canSuggestTags(typeName: string, values: ItemFormValues): boolea
   return parsed.success && hasTaggableText(parsed.data);
 }
 
+/** Item types whose content can be explained: actual code and terminal commands. */
+export const EXPLAINABLE_ITEM_TYPES = ["snippet", "command"] as const;
+
+export type ExplainableItemType = (typeof EXPLAINABLE_ITEM_TYPES)[number];
+
+export function isExplainableItemType(typeName: string): typeName is ExplainableItemType {
+  return (EXPLAINABLE_ITEM_TYPES as readonly string[]).includes(typeName);
+}
+
+/** A saved snippet or command, sent from the drawer for a code explanation. */
+export const explainCodeInputSchema = z.object({
+  typeName: z.enum(EXPLAINABLE_ITEM_TYPES),
+  title: z.string().trim().max(ITEM_TITLE_MAX_LENGTH).default(""),
+  language: optionalText(ITEM_LANGUAGE_MAX_LENGTH),
+  content: z.string().max(ITEM_CONTENT_MAX_LENGTH).refine((value) => value.trim().length > 0),
+});
+
+export type ExplainCodeInput = z.infer<typeof explainCodeInputSchema>;
+export type ExplainCodeInputValues = z.input<typeof explainCodeInputSchema>;
+
 /** Longest file name sent for a description. */
 export const AI_FILE_NAME_MAX_LENGTH = 255;
 

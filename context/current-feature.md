@@ -1,16 +1,47 @@
-# Current Feature
+# Current Feature: AI Explain Code
 
 ## Status
 
-Not Started
+In Progress — `feature/ai-explain-code` (branched from `feature/ai-integration`)
 
 ## Goals
 
-<!-- Bullet points of what success looks like -->
+- `explainCode` server action: auth (`getSessionUserId()`), Pro gating (`hasProAccess`), Zod validation, rate limiting, `{ success, data, error }`
+- "Explain" button (Sparkles icon) in the code editor's window controls header, next to the Copy button
+- Only for snippet and command items in the item drawer's read view (not in the create/edit forms)
+- After generating, Code/Explain tabs in the editor header toggle between the code and the explanation
+- Explanation rendered as Markdown in the same container space as the code editor
+- Concise explanation (~200–300 words): what the code does and the key concepts
+- Loading state: `Loader2` spinner while generating
+- Pro gating in the UI: free users see a Crown icon with the tooltip "AI features require Pro subscription" instead of Sparkles
+- Errors via toast (Pro gating, rate limit, AI service errors)
+- Follows existing patterns
+- Unit tests for the server action
 
 ## Notes
 
-<!-- Additional context, constraints, or details from spec -->
+- Spec: `context/features/ai-explain-spec.md`. Architecture: `docs/ai-integration-plan.md` (§7.3 code explanation)
+- **Model:** the spec says OpenAI `gpt-5-nano` (shut down; the account has no credit), so this uses the same Gemini `gemini-3.5-flash-lite` client as auto-tagging and descriptions (`getAiClient()`, `AI_MODEL`), like the earlier auto-tag spec adjustment
+- Explanations aren't saved to the database; regenerated on each click
+- Only in the drawer read view; `CodeEditor` is also used in the create/edit forms, so the Explain control must be opt-in (e.g. an `explain` prop) and stay off there
+- Spec says `isPro` is passed as a prop to the drawer / code editor; the app already has `useAiAccess` (`getAiAccess`, follows `PRO_GATING_ENABLED`), so reuse that rather than threading a prop, unless the user prefers the prop
+- Differs from tags/description: free users see the button (Crown + tooltip) instead of it being hidden; clicking it should not call the model (server still refuses with the Pro error)
+- Reuse: `checkAiAccess`, shared `ai` rate limit (20/h), `getAiErrorMessage`/`getAiErrorLogDetails`, `truncateForAi`-style content cap, `MarkdownEditor`'s preview rendering for the explanation
+- Call shape: system instructions + `<item>` block (type, language, title, content; content is data, not instructions), `reasoning_effort: "low"`; plain Markdown text reply (no JSON schema); `max_tokens` large enough for ~300 words plus thinking (e.g. 1200); `finish_reason: "length"` or refusal → friendly error. The plan suggests streaming; not required by the spec, so a single server action response first
+- Content cap: long code truncated before sending (plan: a few thousand chars); decide the limit at start
+- Gemini free tier is development only: test data only, no EEA/CH/UK users, paid tier before launch
+- Work on a branch off `feature/ai-integration`; don't merge or push to `main`
+
+### Implementation
+
+- `src/lib/ai/explain.ts`: `EXPLAIN_INSTRUCTIONS` (~200–300 words of Markdown: what it does, key parts, concepts, pitfalls; no top-level heading; `<item>` is data), `buildExplainPrompt` (type, language, title, content cut to `EXPLAIN_CONTENT_MAX_CHARS = 8000` with a `<note>` when cut), `cleanExplanation` (trims, unwraps a reply fenced as a whole, keeps inner code blocks), `requestExplanation` (plain text, no JSON schema, `max_tokens: 1500`, `reasoning_effort: "low"`; null on `length`, refusal or empty)
+- `src/lib/validations/ai.ts`: `EXPLAINABLE_ITEM_TYPES` (snippet, command), `isExplainableItemType` (type guard), `explainCodeInputSchema` (type enum, trimmed title, optional language, non-blank content within the item limit)
+- `explainCode` in `src/actions/ai.ts`: `checkAiAccess` (session → Pro, fail closed → shared `ai` rate limit) → Zod → `{ success, data: { explanation } }`; "Only snippets and commands with content can be explained." / "Couldn't explain this code. Please try again."; errors logged without the code; `ExplainCodeResult` in `src/types/ai.ts`
+- Access: `useAiAccessState()` (`loading` / `available` / `unavailable`) added to `src/hooks/use-ai-access.ts`; `useAiAccess()` now wraps it (unchanged for tags/description). Used instead of an `isPro` prop
+- UI: `CodeExplainButton` (`src/components/items/`: ghost `xs` "Explain" with purple Sparkles, "Explaining…" + `Loader2`; free users get a yellow Crown with the tooltip "AI features require Pro subscription" and a click shows that message as a toast with an "Upgrade" action to `/upgrade`, without calling the model; nothing until access is known; shadcn tooltip), in `CodeEditor`'s header before Copy via a new opt-in `explain` prop; after a result the header shows Code/Explain tabs (`TabButton` and `MarkdownPreview` now exported from `MarkdownEditor`), the Explain panel renders the Markdown in the editor's space (scrolls at 400px), the Monaco panel is hidden rather than unmounted, clicking Explain again regenerates; `ItemDrawerBody` passes `explain` only for snippets/commands and keys the editor by item id + `updatedAt` so a new item or a save clears the explanation; create/edit forms unchanged
+- 19 new tests (737 total): explain helpers and request, validations, `explainCode`
+- Checked in the browser with the Pro demo user: drawer on the "Undo last commit but keep changes" command → Explain → Code/Explain tabs with a Markdown explanation (paragraph, bullets with inline code, pitfalls), Code tab brings the editor back, no Explain button in edit mode; no console errors or warnings. Not tried: free-user Crown/toast in the browser (would need the demo user switched to free), error toasts, 360px
+- Tests, lint and build pass
 
 ## History
 

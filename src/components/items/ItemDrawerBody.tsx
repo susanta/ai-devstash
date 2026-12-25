@@ -11,6 +11,7 @@ import { SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getItemTypeFields } from "@/lib/constants/item-types";
 import { isSafeHttpUrl } from "@/lib/url";
+import { isExplainableItemType } from "@/lib/validations/ai";
 import type { ItemDetail } from "@/types/item";
 
 const DATE_FORMAT = new Intl.DateTimeFormat("en-US", {
@@ -54,7 +55,19 @@ function ItemContent({ item }: { item: ItemDetail }) {
   }
   if (item.content) {
     if (getItemTypeFields(item.typeName).language) {
-      return <CodeEditor value={item.content} language={item.language} ariaLabel={`${item.title} content`} />;
+      return (
+        <CodeEditor
+          key={`${item.id}-${item.updatedAt}`}
+          value={item.content}
+          language={item.language}
+          ariaLabel={`${item.title} content`}
+          explain={
+            isExplainableItemType(item.typeName)
+              ? { typeName: item.typeName, title: item.title, language: item.language, content: item.content }
+              : undefined
+          }
+        />
+      );
     }
     return <MarkdownEditor value={item.content} ariaLabel={`${item.title} content`} />;
   }

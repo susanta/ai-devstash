@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   requestAutoTags: vi.fn(),
   requestDescription: vi.fn(),
+  requestExplanation: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/session", () => ({ getSessionUserId: mocks.getSessionUserId }));
@@ -23,8 +24,9 @@ vi.mock("@/lib/ai/auto-tags", async (importOriginal) => ({
   requestAutoTags: mocks.requestAutoTags,
 }));
 vi.mock("@/lib/ai/description", () => ({ requestDescription: mocks.requestDescription }));
+vi.mock("@/lib/ai/explain", () => ({ requestExplanation: mocks.requestExplanation }));
 
-import { generateAutoTags, generateDescription, getAiAccess } from "@/actions/ai";
+import { explainCode, generateAutoTags, generateDescription, getAiAccess } from "@/actions/ai";
 import { AI_BUSY_ERROR, AI_UNAVAILABLE_ERROR } from "@/lib/ai/errors";
 import type { AutoTagInputValues, DescriptionInputValues } from "@/lib/validations/ai";
 
@@ -42,6 +44,7 @@ beforeEach(() => {
   mocks.checkRateLimit.mockResolvedValue({ success: true, remaining: 19, reset: 0 });
   mocks.requestAutoTags.mockResolvedValue(["React", "debounce", "hooks"]);
   mocks.requestDescription.mockResolvedValue("Debounces a changing value in React.");
+  mocks.requestExplanation.mockResolvedValue("Moves `HEAD` back one commit.");
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -212,6 +215,86 @@ describe("generateDescription", () => {
     const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
     expect(logged).toContain("user-1");
     expect(logged).not.toContain("useDebounce");
+  });
+});
+
+describe("explainCode", () => {
+  const EXPLAIN_INPUT = {
+    typeName: "command",
+    title: "Undo last commit",
+    language: "bash",
+    content: "git reset --soft HEAD~1",
+  } as const;
+
+  it("refuses when not signed in, without calling the model", async () => {
+    mocks.getSessionUserId.mockResolvedValue(null);
+    await expect(explainCode(EXPLAIN_INPUT)).resolves.toMatchObject({ success: false, code: "not_signed_in" });
+    expect(mocks.requestExplanation).not.toHaveBeenCalled();
+  });
+
+  it("refuses users without Pro access, before the rate limit", async () => {
+    mocks.hasProAccess.mockResolvedValue(false);
+    await expect(explainCode(EXPLAIN_INPUT)).resolves.toEqual({
+      success: false,
+      error: "This is a Pro feature. Upgrade to Pro to use it.",
+      code: "pro_required",
+    });
+    expect(mocks.checkRateLimit).not.toHaveBeenCalled();
+    expect(mocks.requestExplanation).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the plan can't be read", async () => {
+    mocks.hasProAccess.mockRejectedValue(new Error("db down"));
+    await expect(explainCode(EXPLAIN_INPUT)).resolves.toMatchObject({ success: false, code: "unavailable" });
+    expect(mocks.requestExplanation).not.toHaveBeenCalled();
+  });
+
+  it("shares the ai rate limit", async () => {
+    mocks.checkRateLimit.mockResolvedValue({ success: false, remaining: 0, reset: Date.now() + 300_000 });
+    await expect(explainCode(EXPLAIN_INPUT)).resolves.toMatchObject({ success: false, code: "rate_limited" });
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith("ai", "user-1");
+    expect(mocks.requestExplanation).not.toHaveBeenCalled();
+  });
+
+  it("rejects types other than snippets and commands, and empty content", async () => {
+    await expect(explainCode({ ...EXPLAIN_INPUT, typeName: "note" as "command" })).resolves.toEqual({
+      success: false,
+      error: "Only snippets and commands with content can be explained.",
+      code: "invalid_input",
+    });
+    await expect(explainCode({ ...EXPLAIN_INPUT, content: "  " })).resolves.toMatchObject({ code: "invalid_input" });
+    expect(mocks.requestExplanation).not.toHaveBeenCalled();
+  });
+
+  it("returns the explanation", async () => {
+    await expect(explainCode(EXPLAIN_INPUT)).resolves.toEqual({
+      success: true,
+      data: { explanation: "Moves `HEAD` back one commit." },
+    });
+    expect(mocks.requestExplanation).toHaveBeenCalledWith(EXPLAIN_INPUT);
+  });
+
+  it("fails with a retry hint when the model gives nothing usable", async () => {
+    mocks.requestExplanation.mockResolvedValue(null);
+    await expect(explainCode(EXPLAIN_INPUT)).resolves.toEqual({
+      success: false,
+      error: "Couldn't explain this code. Please try again.",
+      code: "unavailable",
+    });
+  });
+
+  it("maps AI errors to a friendly message and logs without the code", async () => {
+    mocks.requestExplanation.mockRejectedValue(
+      new OpenAI.InternalServerError(503, undefined, "high demand", new Headers()),
+    );
+    await expect(explainCode(EXPLAIN_INPUT)).resolves.toEqual({
+      success: false,
+      error: AI_BUSY_ERROR,
+      code: "unavailable",
+    });
+    const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
+    expect(logged).toContain("user-1");
+    expect(logged).not.toContain("git reset");
   });
 });
 

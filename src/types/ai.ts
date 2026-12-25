@@ -7,4 +7,6 @@ export type AutoTagResult = { success: true; data: { tags: string[] } } | AiFail
 
 export type DescriptionResult = { success: true; data: { description: string } } | AiFailure;
 
+export type ExplainCodeResult = { success: true; data: { explanation: string } } | AiFailure;
+
 export type AiAccessResult = { success: true; data: { available: boolean } } | { success: false; error: string };

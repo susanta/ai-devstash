@@ -54,7 +54,7 @@ const PREVIEW_CLASSES = [
   "[&>:first-child]:mt-0 [&>:last-child]:mb-0",
 ].join(" ");
 
-function MarkdownPreview({ value }: { value: string }) {
+export function MarkdownPreview({ value }: { value: string }) {
   if (!value.trim()) {
     return <p className="text-sm text-neutral-500 italic">Nothing to preview.</p>;
   }
@@ -75,7 +75,8 @@ interface TabButtonProps {
   children: string;
 }
 
-function TabButton({ id, panelId, selected, onSelect, children }: TabButtonProps) {
+/** Tab for the dark editor headers (Markdown Write/Preview, code Code/Explain). */
+export function TabButton({ id, panelId, selected, onSelect, children }: TabButtonProps) {
   return (
     <button
       type="button"

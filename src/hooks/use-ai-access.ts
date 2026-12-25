@@ -4,27 +4,34 @@ import { useEffect, useState } from "react";
 
 import { getAiAccess } from "@/actions/ai";
 
+export type AiAccessState = "loading" | "available" | "unavailable";
+
 /**
- * Whether AI buttons should show for the signed-in user, loaded once on mount.
- * False until known (and on errors), so free users never see a button flash in.
- * Display only: the AI actions check access again on the server.
+ * Whether the signed-in user may use AI features, loaded once on mount: "loading" until
+ * known, then "available" or "unavailable" (also on errors). Display only: the AI actions
+ * check access again on the server.
  */
-export function useAiAccess(): boolean {
-  const [available, setAvailable] = useState(false);
+export function useAiAccessState(): AiAccessState {
+  const [state, setState] = useState<AiAccessState>("loading");
 
   useEffect(() => {
     let active = true;
     getAiAccess()
       .then((result) => {
-        if (active) setAvailable(result.success && result.data.available);
+        if (active) setState(result.success && result.data.available ? "available" : "unavailable");
       })
       .catch(() => {
-        if (active) setAvailable(false);
+        if (active) setState("unavailable");
       });
     return () => {
       active = false;
     };
   }, []);
 
-  return available;
+  return state;
+}
+
+/** True once AI access is confirmed, so free users never see an AI button flash in. */
+export function useAiAccess(): boolean {
+  return useAiAccessState() === "available";
 }

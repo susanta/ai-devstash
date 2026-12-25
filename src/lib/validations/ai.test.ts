@@ -5,12 +5,14 @@ import {
   canGenerateDescription,
   canSuggestTags,
   descriptionInputSchema,
+  explainCodeInputSchema,
   hasDescribableText,
+  isExplainableItemType,
   hasTaggableText,
   toAutoTagInput,
   toDescriptionInput,
 } from "@/lib/validations/ai";
-import { ITEM_MAX_TAGS, ITEM_TITLE_MAX_LENGTH } from "@/lib/validations/items";
+import { ITEM_CONTENT_MAX_LENGTH, ITEM_MAX_TAGS, ITEM_TITLE_MAX_LENGTH } from "@/lib/validations/items";
 import type { ItemFormValues } from "@/types/item";
 
 const VALUES: ItemFormValues = {
@@ -140,5 +142,32 @@ describe("hasDescribableText / canGenerateDescription", () => {
 
   it("ignores fields the type doesn't have", () => {
     expect(canGenerateDescription("snippet", { ...EMPTY, url: "https://example.com" })).toBe(false);
+  });
+});
+
+describe("isExplainableItemType", () => {
+  it("is true only for snippets and commands", () => {
+    expect(isExplainableItemType("snippet")).toBe(true);
+    expect(isExplainableItemType("command")).toBe(true);
+    for (const type of ["prompt", "note", "link", "file", "image", "custom"]) {
+      expect(isExplainableItemType(type)).toBe(false);
+    }
+  });
+});
+
+describe("explainCodeInputSchema", () => {
+  it("accepts a snippet or command with content, trimming the title and blank language", () => {
+    expect(
+      explainCodeInputSchema.parse({ typeName: "snippet", title: "  Hook  ", language: " ", content: "const a = 1;" }),
+    ).toEqual({ typeName: "snippet", title: "Hook", language: undefined, content: "const a = 1;" });
+  });
+
+  it("rejects other types, blank content and oversized content", () => {
+    expect(explainCodeInputSchema.safeParse({ typeName: "note", content: "text" }).success).toBe(false);
+    expect(explainCodeInputSchema.safeParse({ typeName: "command", content: "   " }).success).toBe(false);
+    expect(
+      explainCodeInputSchema.safeParse({ typeName: "command", content: "x".repeat(ITEM_CONTENT_MAX_LENGTH + 1) })
+        .success,
+    ).toBe(false);
   });
 });
